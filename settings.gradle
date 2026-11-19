@@ -1,0 +1,2 @@
+rootProject.name = 'Project-2d-platformer'
+include 'desktop', 'core'
