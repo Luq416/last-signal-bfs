@@ -2,6 +2,7 @@
 **/build/
 !src/**/build/
 target/
+/generated-worlds/
 
 # Taken from https://github.com/github/gitignore
 

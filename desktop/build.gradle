@@ -7,15 +7,18 @@ sourceSets.main.java.srcDirs = [ "src/" ]
 sourceSets.main.resources.srcDirs = ["../assets"]
 
 project.ext.mainClassName = "de.tum.cit.fop.platformer.DesktopLauncher"
-project.ext.assetsDir = new File("../assets")
+tasks.withType(JavaExec).configureEach {
+    javaLauncher = javaToolchains.launcherFor {
+        languageVersion = JavaLanguageVersion.of(17)
+    }
+}
 
 tasks.register('run', JavaExec) {
     dependsOn classes
     mainClass = project.mainClassName
     classpath = sourceSets.main.runtimeClasspath
     standardInput = System.in
-    workingDir = project.assetsDir
-    ignoreExitValue = true
+    workingDir = rootProject.projectDir
     jvmArgs += ["--enable-native-access=ALL-UNNAMED"]
 
     if (System.getProperty("os.name").toLowerCase().contains("mac")) {
@@ -29,8 +32,7 @@ tasks.register('debug', JavaExec) {
     mainClass = project.mainClassName
     classpath = sourceSets.main.runtimeClasspath
     standardInput = System.in
-    workingDir = project.assetsDir
-    ignoreExitValue = true
+    workingDir = rootProject.projectDir
     debug = true
     jvmArgs += ["--enable-native-access=ALL-UNNAMED"]
 }

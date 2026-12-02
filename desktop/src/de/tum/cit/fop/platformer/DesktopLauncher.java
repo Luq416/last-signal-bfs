@@ -14,7 +14,7 @@ public class DesktopLauncher {
     @SuppressWarnings("ResultOfObjectAllocationIgnored")
     public static void main(String[] args) {
         Lwjgl3ApplicationConfiguration config = new Lwjgl3ApplicationConfiguration();
-        config.setTitle("2D Platformer");
+        config.setTitle("Last Signal");
 
         Graphics.DisplayMode displayMode = Lwjgl3ApplicationConfiguration.getDisplayMode();
         config.setWindowedMode(
