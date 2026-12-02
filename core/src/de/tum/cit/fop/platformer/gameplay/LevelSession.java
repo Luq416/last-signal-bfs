@@ -9,9 +9,13 @@ import java.util.Set;
 
 /** Tracks a single attempt at a level without depending on the graphics library. */
 public final class LevelSession {
+    public static final int STARTING_LIVES = 3;
+
     private final LevelMap level;
+    private final int startingLives;
     private final LevelMap.Cell entry;
     private final List<GameObject> interactiveObjects;
+    private final boolean requiresKey;
     private final Set<GameObject> collected = new HashSet<>();
     private List<PatrolEnemy> enemies;
     private PlatformMotion player;
@@ -21,17 +25,24 @@ public final class LevelSession {
 
     /** Starts a session at the entrance of the given level. */
     public LevelSession(LevelMap level) {
+        this(level, STARTING_LIVES);
+    }
+
+    /** Starts a session with the lives carried over from a previous round. */
+    public LevelSession(LevelMap level, int startingLives) {
         this.level = level;
+        this.startingLives = startingLives;
         entry = level.first(GameObject.ENTRY);
         interactiveObjects = level.objects().stream()
                 .filter(object -> object.contact() != GameObject.Contact.NONE && !(object instanceof Enemy))
                 .toList();
+        requiresKey = interactiveObjects.stream().anyMatch(object -> object.contact() == GameObject.Contact.COLLECT_KEY);
         restart();
     }
 
     /** Resets lives, enemies, and collected objects to start a new attempt. */
     public void restart() {
-        lives = 3;
+        lives = startingLives;
         hasKey = false;
         finished = false;
         collected.clear();
@@ -43,7 +54,7 @@ public final class LevelSession {
     /** Advances the player and enemies, then applies contact events for this step. */
     public void step(int direction, boolean jump, boolean drop) {
         if (lives == 0 || finished) return;
-        player.step(level, direction, jump, drop);
+        player.step(level, direction, jump, drop, exitLocked());
         if (player.y() < -2) {
             loseLife();
             return;
@@ -57,13 +68,16 @@ public final class LevelSession {
         }
     }
 
-    /** Applies the object's event and reports whether the player was hurt. */
+    /** Applies contact and reports whether the current simulation step should end. */
     private boolean applyContact(GameObject object) {
         switch (object.contact()) {
             case COLLECT_KEY -> {
                 if (collected.add(object)) hasKey = true;
             }
-            case REACH_EXIT -> finished = hasKey;
+            case REACH_EXIT -> {
+                finished = !exitLocked();
+                return finished;
+            }
             case DAMAGE -> {
                 loseLife();
                 return true;
@@ -113,6 +127,11 @@ public final class LevelSession {
     /** Reports whether the player has collected a key. */
     public boolean hasKey() {
         return hasKey;
+    }
+
+    /** Indicates whether an exit should block the player until the key is found. */
+    public boolean exitLocked() {
+        return requiresKey && !hasKey;
     }
 
     /** Reports whether the player reached the exit with a key. */

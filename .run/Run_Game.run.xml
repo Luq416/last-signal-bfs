@@ -1,7 +1,7 @@
 <component name="ProjectRunConfigurationManager">
   <configuration default="false" name="Run Game" type="Application" factoryName="Application">
     <option name="MAIN_CLASS_NAME" value="de.tum.cit.fop.platformer.DesktopLauncher" />
-    <module name="Project-2d-platformer.desktop.main" />
+    <module name="last-signal-bfs.desktop.main" />
     <option name="VM_PARAMETERS" value="--enable-native-access=ALL-UNNAMED" />
     <option name="WORKING_DIRECTORY" value="$PROJECT_DIR$" />
     <method v="2">

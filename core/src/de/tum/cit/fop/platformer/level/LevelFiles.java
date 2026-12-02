@@ -15,7 +15,12 @@ public final class LevelFiles {
 
     /** Returns the bundled rooftop demo. */
     public FileHandle demo() {
-        return courseFolder.child("rooftop.properties");
+        return courseMap("rooftop.properties");
+    }
+
+    /** Gets a named bundled map, including when loaded from a packaged game. */
+    public FileHandle courseMap(String name) {
+        return courseFolder.child(name);
     }
 
     /** Lists the maps included in the course directory. */
@@ -42,18 +47,28 @@ public final class LevelFiles {
 
     /** Writes a complete generated file and returns its location for reopening. */
     public FileHandle saveGenerated(LevelMap map, long seed) throws IOException {
-        Path folder = generatedFolder.file().toPath();
+        return saveMap(map, generatedFolder, "bfs-" + Long.toUnsignedString(seed));
+    }
+
+    /** Keeps generated endless rounds available for replay without crowding the menu. */
+    public FileHandle saveEndless(LevelMap map, long round, long seed) throws IOException {
+        return saveMap(map, generatedFolder.child("endless"), "round-" + round + "-" + Long.toUnsignedString(seed));
+    }
+
+    /** Writes a complete map before exposing its new filename. */
+    private static FileHandle saveMap(LevelMap map, FileHandle directory, String name) throws IOException {
+        Path folder = directory.file().toPath();
         Files.createDirectories(folder);
-        Path target = folder.resolve("bfs-" + Long.toUnsignedString(seed) + ".properties");
+        Path target = folder.resolve(name + ".properties");
         Path temporary = Files.createTempFile(folder, ".level-", ".tmp");
         try {
             try (var writer = Files.newBufferedWriter(temporary)) {
                 map.write(writer);
             }
             try {
-                Files.move(temporary, target, StandardCopyOption.ATOMIC_MOVE);
+                Files.move(temporary, target, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
             } catch (AtomicMoveNotSupportedException exception) {
-                Files.move(temporary, target);
+                Files.move(temporary, target, StandardCopyOption.REPLACE_EXISTING);
             }
         } finally {
             Files.deleteIfExists(temporary);

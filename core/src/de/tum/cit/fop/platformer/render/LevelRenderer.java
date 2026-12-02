@@ -1,9 +1,13 @@
 package de.tum.cit.fop.platformer.render;
 
+import com.badlogic.gdx.graphics.Color;
 import com.badlogic.gdx.graphics.Texture;
 import com.badlogic.gdx.graphics.g2d.BitmapFont;
+import com.badlogic.gdx.graphics.g2d.GlyphLayout;
 import com.badlogic.gdx.graphics.g2d.SpriteBatch;
 import com.badlogic.gdx.graphics.g2d.TextureRegion;
+import com.badlogic.gdx.scenes.scene2d.ui.Skin;
+import com.badlogic.gdx.utils.Align;
 import com.badlogic.gdx.utils.Disposable;
 import com.badlogic.gdx.utils.ScreenUtils;
 import com.badlogic.gdx.utils.viewport.FitViewport;
@@ -17,8 +21,14 @@ import java.util.Map;
 
 /** Turns the level and current gameplay state into sprites and HUD text. */
 public final class LevelRenderer implements Disposable {
+    private static final int TILE_PIXELS = 18;
+    private static final int PLATFORM_STRIP_PIXELS = 5;
+
     private final SpriteBatch batch;
     private final BitmapFont font;
+    private final BitmapFont titleFont;
+    private final Texture white;
+    private final GlyphLayout message = new GlyphLayout();
     private final String name;
     private final FitViewport worldView = new FitViewport(16, 9);
     private final FitViewport hudView = new FitViewport(640, 360);
@@ -26,26 +36,30 @@ public final class LevelRenderer implements Disposable {
     private final Texture characters = new Texture(VisualAssets.find("platformer/tilemap-characters_packed.png"));
     private final TextureRegion courier = region(characters, 24, 0, 0);
     private final Map<Integer, TextureRegion> sprites = Map.of(
-            GameObject.WALL, region(terrain, 18, 0, 6),
-            GameObject.BORDER, region(terrain, 18, 9, 6),
-            GameObject.ENTRY, region(terrain, 18, 16, 3),
-            GameObject.EXIT, region(terrain, 18, 11, 5),
-            GameObject.TRAP, region(terrain, 18, 8, 3),
+            GameObject.WALL, region(terrain, TILE_PIXELS, 0, 6),
+            GameObject.BORDER, region(terrain, TILE_PIXELS, 9, 6),
+            GameObject.ENTRY, region(terrain, TILE_PIXELS, 16, 3),
+            GameObject.EXIT, region(terrain, TILE_PIXELS, 11, 5),
+            GameObject.TRAP, region(terrain, TILE_PIXELS, 8, 3),
             GameObject.ENEMY, region(characters, 24, 2, 1),
-            GameObject.KEY, region(terrain, 18, 7, 1),
-            GameObject.PLATFORM, region(terrain, 18, 10, 5));
+            GameObject.KEY, region(terrain, TILE_PIXELS, 7, 1),
+            // The catwalk artwork occupies the bottom five pixels of column 10, row 5.
+            GameObject.PLATFORM, new TextureRegion(terrain, 10 * TILE_PIXELS,
+                    6 * TILE_PIXELS - PLATFORM_STRIP_PIXELS, TILE_PIXELS, PLATFORM_STRIP_PIXELS));
 
     /** Loads the sprites for one game screen using its shared batch and font. */
-    public LevelRenderer(SpriteBatch batch, BitmapFont font, String name) {
+    public LevelRenderer(SpriteBatch batch, Skin skin, String name) {
         this.batch = batch;
-        this.font = font;
+        font = skin.getFont("font");
+        titleFont = skin.getFont("title-font");
+        white = skin.get("white", Texture.class);
         this.name = name;
     }
 
     /** Draws the world and then the HUD in their respective coordinate systems. */
-    public void draw(LevelSession session) {
+    public void draw(LevelSession session, long seconds, String headline, String status) {
         drawWorld(session);
-        drawHud(session);
+        drawHud(session, seconds, headline, status);
     }
 
     /** Draws visible tiles and actors with a camera that follows the player. */
@@ -65,7 +79,11 @@ public final class LevelRenderer implements Disposable {
                 continue;
             }
             TextureRegion sprite = sprites.get(object.tileId());
-            if (sprite != null) batch.draw(sprite, object.x(), object.y(), 1, 1);
+            if (sprite != null) {
+                // Align the top of the art with y + 1, where actors land.
+                float height = sprite.getRegionHeight() / (float) TILE_PIXELS;
+                batch.draw(sprite, object.x(), object.y() + 1 - height, 1, height);
+            }
         }
         for (PatrolEnemy enemy : session.enemies()) drawActor(sprites.get(GameObject.ENEMY), enemy.x(), enemy.y());
         drawActor(courier, session.playerX(), session.playerY());
@@ -73,17 +91,28 @@ public final class LevelRenderer implements Disposable {
     }
 
     /** Draws lives, relay status, and controls using screen coordinates. */
-    private void drawHud(LevelSession session) {
+    private void drawHud(LevelSession session, long seconds, String headline, String status) {
         hudView.apply();
         batch.setProjectionMatrix(hudView.getCamera().combined);
         batch.begin();
-        font.draw(batch, "Lives " + session.lives() + "    Relay " + (session.hasKey() ? "online" : "off")
-                + "    " + name, 12, 349);
-        String instruction = session.lives() == 0 ? "Signal lost   |   R: retry" :
-                session.finished() ? "Signal restored!   |   R: replay" :
-                session.hasKey() ? "Head to the exit   |   R: retry" : "Pick up the relay key   |   Space: jump";
-        font.draw(batch, instruction + "   |   Esc: menu", 12, 322);
+        font.draw(batch, name + "    Lives " + session.lives() + "    Key " + (session.hasKey() ? "yes" : "-")
+                + "    " + seconds + "s", 12, 349);
+        if (headline == null) {
+            message.setText(font, status, font.getColor(), hudView.getWorldWidth() - 24, Align.left, true);
+            font.draw(batch, message, 12, 322);
+        } else drawOutcome(headline, status);
         batch.end();
+    }
+
+    /** Centers the pause or result message over the frozen level. */
+    private void drawOutcome(String headline, String status) {
+        batch.setColor(0.05f, 0.07f, 0.13f, 0.88f);
+        batch.draw(white, 0, 0, hudView.getWorldWidth(), hudView.getWorldHeight());
+        batch.setColor(Color.WHITE);
+        message.setText(titleFont, headline, titleFont.getColor(), 560, Align.center, true);
+        titleFont.draw(batch, message, 40, 220);
+        message.setText(font, status, font.getColor(), 560, Align.center, true);
+        font.draw(batch, message, 40, 150);
     }
 
     /** Extracts one square sprite from a tile sheet. */

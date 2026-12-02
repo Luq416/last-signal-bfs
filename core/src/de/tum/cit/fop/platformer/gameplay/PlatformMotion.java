@@ -29,22 +29,27 @@ public final class PlatformMotion {
 
     /** Advances the actor by one fixed step and resolves terrain collisions. */
     public void step(LevelMap level, int direction, boolean jump, boolean drop) {
+        step(level, direction, jump, drop, false);
+    }
+
+    /** Also treats an unpowered exit as solid for the player. */
+    public void step(LevelMap level, int direction, boolean jump, boolean drop, boolean lockedExit) {
         if (jump && grounded) verticalSpeed = JUMP_SPEED;
-        if (drop && grounded && !floorAt(level, cell(y - EPSILON), false)) dropSteps = 24;
-        moveSideways(level, direction * RUN_SPEED * STEP);
+        if (drop && grounded && !floorAt(level, cell(y - EPSILON), false, lockedExit)) dropSteps = 24;
+        moveSideways(level, direction * RUN_SPEED * STEP, lockedExit);
         verticalSpeed = Math.max(-MAX_FALL_SPEED, verticalSpeed - GRAVITY * STEP);
         double nextY = y + verticalSpeed * STEP;
         grounded = false;
         if (verticalSpeed < 0) {
             int row = cell(nextY - EPSILON);
-            if (y + EPSILON >= row + 1 && floorAt(level, row, dropSteps == 0)) {
+            if (y + EPSILON >= row + 1 && floorAt(level, row, dropSteps == 0, lockedExit)) {
                 nextY = row + 1;
                 verticalSpeed = 0;
                 grounded = true;
             }
         } else {
             int row = cell(nextY + HEIGHT - EPSILON);
-            if (y + HEIGHT <= row + EPSILON && floorAt(level, row, false)) {
+            if (y + HEIGHT <= row + EPSILON && floorAt(level, row, false, lockedExit)) {
                 nextY = row - HEIGHT;
                 verticalSpeed = 0;
             }
@@ -54,12 +59,12 @@ public final class PlatformMotion {
     }
 
     /** Applies horizontal movement up to the nearest wall or map edge. */
-    private void moveSideways(LevelMap level, double distance) {
+    private void moveSideways(LevelMap level, double distance, boolean lockedExit) {
         if (distance == 0) return;
         double nextX = x + distance;
         int column = distance > 0 ? cell(nextX + WIDTH - EPSILON) : cell(nextX + EPSILON);
         for (int row = cell(y + EPSILON); row <= cell(y + HEIGHT - EPSILON); row++) {
-            if (level.isSolid(column, row)) {
+            if (level.isSolid(column, row, lockedExit)) {
                 nextX = distance > 0 ? column - WIDTH : column + 1;
                 break;
             }
@@ -68,9 +73,10 @@ public final class PlatformMotion {
     }
 
     /** Checks the tiles covered by the actor's current horizontal bounds. */
-    private boolean floorAt(LevelMap level, int row, boolean includePlatforms) {
+    private boolean floorAt(LevelMap level, int row, boolean includePlatforms, boolean lockedExit) {
         for (int column = cell(x + EPSILON); column <= cell(x + WIDTH - EPSILON); column++) {
-            boolean floor = includePlatforms ? level.supportsLanding(column, row) : level.isSolid(column, row);
+            boolean floor = includePlatforms ? level.supportsLanding(column, row, lockedExit)
+                    : level.isSolid(column, row, lockedExit);
             if (floor) return true;
         }
         return false;
@@ -79,6 +85,18 @@ public final class PlatformMotion {
     /** Checks overlap with a stationary map object. */
     boolean touches(GameObject object) {
         return x < object.x() + 1 && x + WIDTH > object.x() && y < object.y() + 1 && y + HEIGHT > object.y();
+    }
+
+    /** Checks whether the actor overlaps a static trap. */
+    public boolean touchesTrap(LevelMap level) {
+        int right = (int) Math.ceil(x + WIDTH) - 1;
+        int top = (int) Math.ceil(y + HEIGHT) - 1;
+        for (int row = cell(y); row <= top; row++) {
+            for (int column = cell(x); column <= right; column++) {
+                if (level.isTrap(column, row)) return true;
+            }
+        }
+        return false;
     }
 
     /** Checks overlap between two actors with the same bounds. */

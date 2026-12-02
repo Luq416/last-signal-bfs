@@ -80,14 +80,30 @@ public final class LevelMap {
 
     /** Checks whether the cell blocks movement on all sides. */
     public boolean isSolid(int x, int y) {
+        return isSolid(x, y, false);
+    }
+
+    /** Includes the locked exit in solid collision checks when needed. */
+    public boolean isSolid(int x, int y, boolean lockedExit) {
         GameObject object = cells.get(new Cell(x, y));
-        return object != null && object.isSolid();
+        return object != null && (object.isSolid() || (lockedExit && object.tileId() == GameObject.EXIT));
     }
 
     /** Checks whether an actor can land on the cell. */
     public boolean supportsLanding(int x, int y) {
+        return supportsLanding(x, y, false);
+    }
+
+    /** Checks whether the cell provides support, including an optionally locked exit. */
+    public boolean supportsLanding(int x, int y, boolean lockedExit) {
         GameObject object = cells.get(new Cell(x, y));
-        return object != null && object.supportsLanding();
+        return object != null && (object.supportsLanding() || (lockedExit && object.tileId() == GameObject.EXIT));
+    }
+
+    /** Checks whether the cell contains a stationary obstacle that damages on contact. */
+    public boolean isTrap(int x, int y) {
+        GameObject object = cells.get(new Cell(x, y));
+        return object != null && object.tileId() == GameObject.TRAP;
     }
 
     /** Returns the horizontal extent of the level in tiles. */

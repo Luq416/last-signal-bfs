@@ -7,7 +7,7 @@ final class OneWayPlatform extends GameObject {
         super(x, y, PLATFORM);
     }
 
-    /** Supports actors falling onto its top. */
+    /** Supports landings while the inherited isSolid() allows passage from below and the sides. */
     @Override
     public boolean supportsLanding() {
         return true;
