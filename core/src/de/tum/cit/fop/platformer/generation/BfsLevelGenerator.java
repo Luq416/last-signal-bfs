@@ -1,5 +1,8 @@
-package de.tum.cit.fop.platformer;
+package de.tum.cit.fop.platformer.generation;
 
+import de.tum.cit.fop.platformer.gameplay.PlatformMotion;
+import de.tum.cit.fop.platformer.level.LevelMap;
+import de.tum.cit.fop.platformer.object.GameObject;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -11,29 +14,37 @@ import java.util.Random;
 import java.util.Set;
 
 /** Builds candidate rooftops, searches their jump graph, and exports a playable route. */
-final class BfsLevelGenerator {
+public final class BfsLevelGenerator {
     private static final int STAGES = 7;
     private static final int MAX_ATTEMPTS = 60;
 
-    record Platform(int left, int right, int row) {
+    /** A run of candidate terrain tiles at one height. */
+    private record Platform(int left, int right, int row) {
+        /** Finds a central column for a marker. */
         int middle() {
             return (left + right) / 2;
         }
 
+        /** Places a marker just above the platform. */
         LevelMap.Cell marker() {
             return new LevelMap.Cell(middle(), row + 1);
         }
 
+        /** Checks whether the actor landed on this platform. */
         boolean supports(PlatformMotion player) {
-            return player.grounded && player.y == row + 1
-                    && player.x + PlatformMotion.WIDTH > left && player.x < right + 1;
+            return player.grounded() && player.y() == row + 1
+                    && player.x() + PlatformMotion.WIDTH > left && player.x() < right + 1;
         }
     }
 
+    /** A platform can be visited separately before and after the key is found. */
     private record SearchState(Platform platform, boolean hasKey) { }
-    record Result(LevelMap map, List<Platform> route) { }
 
-    static Result generate(long seed) {
+    /** The generator exposes a seed-based factory. */
+    private BfsLevelGenerator() { }
+
+    /** Produces a deterministic level with a verified route for the given seed. */
+    public static LevelMap generate(long seed) {
         Random random = new Random(seed);
         for (int attempt = 0; attempt < MAX_ATTEMPTS; attempt++) {
             List<Platform> candidates = new ArrayList<>();
@@ -62,24 +73,26 @@ final class BfsLevelGenerator {
             List<Platform> selected = List.copyOf(new LinkedHashSet<>(route));
             LevelMap finishedMap = mapOf(selected, start, key, exit);
             List<Platform> verifiedRoute = search(finishedMap, selected, start, key, exit);
-            if (!verifiedRoute.isEmpty()) return new Result(finishedMap, verifiedRoute);
+            if (!verifiedRoute.isEmpty()) return finishedMap;
         }
         throw new IllegalStateException("Could not generate a playable rooftop.");
     }
 
+    /** Expands platform intervals into course coordinate entries. */
     private static LevelMap mapOf(List<Platform> platforms, Platform start, Platform key, Platform exit) {
         Map<LevelMap.Cell, Integer> tiles = new HashMap<>();
         for (Platform platform : platforms) {
             for (int x = platform.left(); x <= platform.right(); x++) {
-                tiles.put(new LevelMap.Cell(x, platform.row()), LevelMap.WALL);
+                tiles.put(new LevelMap.Cell(x, platform.row()), GameObject.WALL);
             }
         }
-        tiles.put(start.marker(), LevelMap.ENTRY);
-        tiles.put(key.marker(), LevelMap.KEY);
-        tiles.put(exit.marker(), LevelMap.EXIT);
+        tiles.put(start.marker(), GameObject.ENTRY);
+        tiles.put(key.marker(), GameObject.KEY);
+        tiles.put(exit.marker(), GameObject.EXIT);
         return new LevelMap(tiles);
     }
 
+    /** Finds a route to the exit with the key using a first-in, first-out queue. */
     private static List<Platform> search(LevelMap map, List<Platform> platforms,
                                          Platform start, Platform key, Platform exit) {
         Map<Platform, Set<Platform>> jumps = new HashMap<>();
@@ -112,6 +125,7 @@ final class BfsLevelGenerator {
         return List.of();
     }
 
+    /** Tries different takeoff positions with the same motion rules used during play. */
     private static Set<Platform> jumpDestinations(LevelMap map, List<Platform> platforms, Platform origin) {
         Set<Platform> destinations = new LinkedHashSet<>();
         for (int direction : new int[]{1, -1}) {
@@ -121,13 +135,13 @@ final class BfsLevelGenerator {
                 PlatformMotion jumper = new PlatformMotion(x, origin.row() + 1, true);
                 for (int frame = 0; frame < 180; frame++) {
                     jumper.step(map, direction, frame == 0, false);
-                    if (jumper.grounded) {
+                    if (jumper.grounded()) {
                         for (Platform landing : platforms) {
                             if (!landing.equals(origin) && landing.supports(jumper)) destinations.add(landing);
                         }
                         break;
                     }
-                    if (jumper.y < -2) break;
+                    if (jumper.y() < -2) break;
                 }
             }
         }
