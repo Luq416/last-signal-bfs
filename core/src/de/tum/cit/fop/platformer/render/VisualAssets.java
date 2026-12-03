@@ -10,8 +10,10 @@ import com.badlogic.gdx.graphics.g2d.BitmapFont;
 import com.badlogic.gdx.graphics.g2d.freetype.FreeTypeFontGenerator;
 import com.badlogic.gdx.graphics.g2d.freetype.FreeTypeFontGenerator.FreeTypeFontParameter;
 import com.badlogic.gdx.scenes.scene2d.ui.Label;
+import com.badlogic.gdx.scenes.scene2d.ui.ScrollPane;
 import com.badlogic.gdx.scenes.scene2d.ui.Skin;
 import com.badlogic.gdx.scenes.scene2d.ui.TextButton;
+import com.badlogic.gdx.scenes.scene2d.utils.Drawable;
 
 /** Loads fonts and textures shared by game screens. */
 public final class VisualAssets {
@@ -62,6 +64,16 @@ public final class VisualAssets {
         buttons.font = buttonFont;
         buttons.fontColor = Color.WHITE;
         skin.add("default", buttons);
+        TextButton.TextButtonStyle selected = new TextButton.TextButtonStyle(buttons);
+        selected.up = buttons.over;
+        selected.fontColor = gold;
+        skin.add("campaign-selected", selected);
+        Drawable scrollTrack = skin.newDrawable("white", new Color(0.13f, 0.18f, 0.28f, 1f));
+        Drawable scrollThumb = skin.newDrawable("white", new Color(0.40f, 0.61f, 0.85f, 1f));
+        scrollTrack.setMinWidth(14);
+        scrollThumb.setMinWidth(14);
+        scrollThumb.setMinHeight(26);
+        skin.add("default", new ScrollPane.ScrollPaneStyle(null, null, null, scrollTrack, scrollThumb));
         skin.add("default", new Label.LabelStyle(font, Color.WHITE));
         skin.add("title", new Label.LabelStyle(titleFont, gold));
         return skin;

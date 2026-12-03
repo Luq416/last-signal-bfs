@@ -10,7 +10,8 @@
 .\gradlew.bat :desktop:run
 ```
 
-- **Campaign** 从最远已解锁的关卡开始。先到安全屋顶，找到这一关的中继钥匙，再碰出口。通关时解锁下一关，按 **Enter** 继续。主菜单可以重玩解锁过的关卡。进度保存在本机。
+- **Campaign** 从最远已解锁的关卡开始。先到安全屋顶，找到这一关的中继钥匙，再碰出口。通关时解锁下一关，按 **Enter** 继续。进度保存在本机。
+- **选关列表** 用 **↑ / ↓** 选择关卡。选中的关卡用金色文字高亮，列表会自动滚动，让按钮完整可见。按 **Enter** 或点击按钮打开已解锁的关卡。确认锁定关卡时，菜单会提示需要先通过哪一关。也可以用鼠标滚轮或拖动右侧滚动条浏览列表。
 - **Endless BFS** 从第 1 轮开始，每次按 **Enter** 前进时生成下一张地图。整局共用三条命，结束时显示完成轮数，按 **R** 开始新一局。生成的地图在 `generated-worlds/endless/`，可用 **Open .properties map** 重开单张文件。
 - **Open .properties map** 可直接选择地图文件。主菜单列表里还有 `assets/worlds/` 的其他地图、**Rooftop demo** 和 **Generate BFS level** 单关生成入口。
 - **方向键 / A、D** 移动，**空格 / 上方向键 / W** 跳跃，**下方向键** 从单向平台落下，**R** 重玩。游玩时 **Esc** 暂停或继续，暂停时 **Enter** 返回菜单。到达出口或用完生命后，**Esc** 直接回菜单。
@@ -23,7 +24,7 @@
 | 02 Transmitter Deck | 在巡逻平台和上方通道之间选路，折返爬塔并从上层跨过消失的下层屋顶。 |
 | 03 Service Shaft | 在维修竖井左右折返，从顶层取钥匙，再从高到低跳下。 |
 | 04 Solar Array | 躲避分散的尖刺，选择绕过巡逻敌人的高低路线，登上太阳能板架。 |
-| 05 Ventilation Works | 穿过低矮天花板，先下到进气口取钥匙，再跳出通风区。 |
+| 05 Ventilation Works | 走出低矮屋檐后先跳过尖刺，落地后再跳过缺口。下到进气口取钥匙，再从另一侧爬出去。 |
 | 06 Freight Terminal | 从货运起重机下到仓储区，再沿货堆和高处踏板离开。 |
 | 07 Storm Drain | 从屋顶下到排水渠低处，再沿单向平台爬到对岸。 |
 | 08 Relay Maze | 从底层走到最右侧楼梯，再向左折返到高处拿钥匙，最后横穿上层。 |
@@ -42,6 +43,10 @@
 | `object` | `GameObject` 保存公共数据，各子类定义自己的碰撞或接触行为。 |
 | `gameplay` | `LevelSession` 管理一局的状态，`PlatformMotion` 处理移动碰撞，`PatrolEnemy` 管理敌人的巡逻。 |
 | `render` | `LevelRenderer` 绘制关卡和 HUD，`VisualAssets` 加载画面所需的素材。 |
+
+### 菜单输入与滚动
+
+菜单打开时，`Stage` 用 `setKeyboardFocus(levelList)` 把上下键和回车交给关卡列表，用 `setScrollFocus(levelList)` 把鼠标滚轮交给同一个列表。`bindCampaignKeys()` 响应按键并更新 `selectedIndex`，`revealSelectedLevel()` 调用 `scrollTo()` 确保选中的按钮完整可见。键盘确认和鼠标点击都通过 `openCampaign()` 检查关卡是否已解锁。[MenuScreen.java](core/src/de/tum/cit/fop/platformer/screen/MenuScreen.java)
 
 ### 地图对象的继承关系
 
