@@ -15,24 +15,31 @@ final class BfsLevelGenerator {
     private static final int STAGES = 7;
     private static final int MAX_ATTEMPTS = 60;
 
+    /** Contiguous solid cells on one row, with both endpoints included. */
     record Platform(int left, int right, int row) {
+        /** Chooses a central column for the platform marker. */
         int middle() {
             return (left + right) / 2;
         }
 
+        /** Places an entry, key or exit immediately above the platform. */
         LevelMap.Cell marker() {
             return new LevelMap.Cell(middle(), row + 1);
         }
 
+        /** Tests whether a grounded body overlaps the top of this platform. */
         boolean supports(PlatformMotion player) {
             return player.grounded && player.y == row + 1
                     && player.x + PlatformMotion.WIDTH > left && player.x < right + 1;
         }
     }
 
+    /** Distinguishes visits to a platform before and after the key pickup. */
     private record SearchState(Platform platform, boolean hasKey) { }
+    /** Final map and its verified sequence of landings. */
     record Result(LevelMap map, List<Platform> route) { }
 
+    /** Builds seeded candidates and verifies reachability again after pruning. */
     static Result generate(long seed) {
         Random random = new Random(seed);
         for (int attempt = 0; attempt < MAX_ATTEMPTS; attempt++) {
@@ -67,6 +74,7 @@ final class BfsLevelGenerator {
         throw new IllegalStateException("Could not generate a playable rooftop.");
     }
 
+    /** Fills the chosen rooftops and places the three route markers. */
     private static LevelMap mapOf(List<Platform> platforms, Platform start, Platform key, Platform exit) {
         Map<LevelMap.Cell, Integer> tiles = new HashMap<>();
         for (Platform platform : platforms) {
@@ -80,6 +88,7 @@ final class BfsLevelGenerator {
         return new LevelMap(tiles);
     }
 
+    /** Finds a shortest sequence of jumps that visits the key before finishing. */
     private static List<Platform> search(LevelMap map, List<Platform> platforms,
                                          Platform start, Platform key, Platform exit) {
         Map<Platform, Set<Platform>> jumps = new HashMap<>();
@@ -112,6 +121,7 @@ final class BfsLevelGenerator {
         return List.of();
     }
 
+    /** Simulates ordinary jumps from sampled takeoff points in both directions. */
     private static Set<Platform> jumpDestinations(LevelMap map, List<Platform> platforms, Platform origin) {
         Set<Platform> destinations = new LinkedHashSet<>();
         for (int direction : new int[]{1, -1}) {

@@ -6,11 +6,14 @@ import com.badlogic.gdx.backends.lwjgl3.Lwjgl3ApplicationConfiguration;
 import com.badlogic.gdx.graphics.glutils.HdpiMode;
 import games.spooky.gdx.nativefilechooser.desktop.DesktopFileChooser;
 
+/** Starts Last Signal using the LWJGL desktop backend. */
 public class DesktopLauncher {
 
+    /** Prevents construction of the launcher. */
     private DesktopLauncher() {
     }
 
+    /** Opens a window scaled to the current desktop resolution. */
     @SuppressWarnings("ResultOfObjectAllocationIgnored")
     public static void main(String[] args) {
         Lwjgl3ApplicationConfiguration config = new Lwjgl3ApplicationConfiguration();

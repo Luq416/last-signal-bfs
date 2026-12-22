@@ -5,4 +5,29 @@ java {
 
 sourceSets.main.java.srcDirs = [ "src/" ]
 
+// Keep replays outside the game jar and run them without graphics or test libraries.
+sourceSets {
+    regression {
+        java.srcDirs = ['checks']
+        compileClasspath = sourceSets.main.output
+        runtimeClasspath = output + sourceSets.main.output
+    }
+}
+
+def gameplayCheck = tasks.register('gameplayCheck', JavaExec) {
+    group = 'verification'
+    description = 'Replay fixed and generated maps without a window.'
+    classpath = sourceSets.regression.runtimeClasspath
+    mainClass = 'de.tum.cit.fop.platformer.GameplayCheck'
+    workingDir = rootProject.projectDir
+    maxHeapSize = '256m'
+    javaLauncher = javaToolchains.launcherFor {
+        languageVersion = JavaLanguageVersion.of(17)
+    }
+}
+
+tasks.named('check') {
+    dependsOn gameplayCheck
+}
+
 eclipse.project.name = appName + "-core"

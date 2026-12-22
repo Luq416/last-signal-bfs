@@ -22,7 +22,9 @@ final class LevelMap {
     static final int KEY = 6;
     static final int PLATFORM = 7;
 
+    /** Integer map coordinates measured from the lower left. */
     record Cell(int x, int y) { }
+    /** One occupied map cell and its object ID. */
     record Tile(Cell cell, int id) { }
 
     private static final Comparator<Cell> DRAW_ORDER =
@@ -32,6 +34,7 @@ final class LevelMap {
     private final int width;
     private final int height;
 
+    /** Copies the grid and orders cells by row, then column. */
     LevelMap(Map<Cell, Integer> cells) {
         this.cells = Map.copyOf(cells);
         List<Cell> sorted = new ArrayList<>(cells.keySet());
@@ -41,6 +44,7 @@ final class LevelMap {
         height = sorted.stream().mapToInt(Cell::y).max().orElse(0) + 1;
     }
 
+    /** Parses course coordinates, skips unsupported IDs and requires both endpoints. */
     static LevelMap read(Reader reader) throws IOException {
         Properties properties = new Properties();
         properties.load(reader);
@@ -52,7 +56,12 @@ final class LevelMap {
                 int x = Integer.parseInt(parts[0].trim());
                 int y = Integer.parseInt(parts[1].trim());
                 int id = Integer.parseInt(properties.getProperty(coordinate).trim());
-                if (x < 0 || y < 0 || id < 0) throw new NumberFormatException();
+                if (x < 0 || y < 0) throw new NumberFormatException();
+                if (id < WALL || id > PLATFORM) {
+                    System.getLogger("Last Signal").log(System.Logger.Level.WARNING,
+                            "Skipping unknown object " + id + " at " + coordinate);
+                    continue;
+                }
                 cells.put(new Cell(x, y), id);
             } catch (NumberFormatException exception) {
                 throw new IllegalArgumentException("Expected x,y=id at " + coordinate, exception);
@@ -64,34 +73,41 @@ final class LevelMap {
         return level;
     }
 
+    /** Writes occupied cells in stable x,y=id format. */
     void write(Writer writer) throws IOException {
         for (Tile tile : tiles) {
             writer.write(tile.cell().x() + "," + tile.cell().y() + "=" + tile.id() + "\n");
         }
     }
 
+    /** Returns the immutable list in map drawing order. */
     List<Tile> tiles() {
         return tiles;
     }
 
+    /** Finds the first occurrence of a required marker or reports a missing ID. */
     Cell first(int id) {
         return tiles.stream().filter(tile -> tile.id() == id).map(Tile::cell).findFirst()
                 .orElseThrow(() -> new IllegalArgumentException("Map is missing object ID " + id));
     }
 
+    /** Returns the object ID at a coordinate or EMPTY for vacant cells. */
     int idAt(int x, int y) {
         return cells.getOrDefault(new Cell(x, y), EMPTY);
     }
 
+    /** Checks surfaces that block movement from every direction. */
     boolean isSolid(int x, int y) {
         int id = idAt(x, y);
         return id == WALL || id == BORDER;
     }
 
+    /** Returns the column count including gaps. */
     int width() {
         return width;
     }
 
+    /** Returns the row count including gaps. */
     int height() {
         return height;
     }

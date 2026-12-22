@@ -17,14 +17,21 @@ final class PlatformMotion {
     boolean grounded;
     private int dropSteps;
 
+    /** Sets the bottom-left position and initial floor contact. */
     PlatformMotion(double x, double y, boolean grounded) {
         this.x = x;
         this.y = y;
         this.grounded = grounded;
     }
 
+    /** Applies the shared impulse after the caller authorizes a jump. */
+    void startJump() {
+        verticalSpeed = JUMP_SPEED;
+    }
+
+    /** Advances one fixed step, resolving horizontal movement before gravity. */
     void step(LevelMap level, int direction, boolean jump, boolean drop) {
-        if (jump && grounded) verticalSpeed = JUMP_SPEED;
+        if (jump && grounded) startJump();
         if (drop && grounded && !floorAt(level, cell(y - EPSILON), false)) dropSteps = 24;
         moveSideways(level, direction * RUN_SPEED * STEP);
         verticalSpeed = Math.max(-MAX_FALL_SPEED, verticalSpeed - GRAVITY * STEP);
@@ -48,6 +55,7 @@ final class PlatformMotion {
         if (dropSteps > 0) dropSteps--;
     }
 
+    /** Clips movement at solid cells and the invisible left and right limits. */
     private void moveSideways(LevelMap level, double distance) {
         if (distance == 0) return;
         double nextX = x + distance;
@@ -61,6 +69,7 @@ final class PlatformMotion {
         x = Math.max(0, Math.min(level.width() - WIDTH, nextX));
     }
 
+    /** Checks the cells under the body, optionally including one-way platforms. */
     private boolean floorAt(LevelMap level, int row, boolean includePlatforms) {
         for (int column = cell(x + EPSILON); column <= cell(x + WIDTH - EPSILON); column++) {
             if (level.isSolid(column, row)
@@ -69,10 +78,17 @@ final class PlatformMotion {
         return false;
     }
 
+    /** Tests overlap with an entire map cell. */
     boolean touches(LevelMap.Cell tile) {
-        return x < tile.x() + 1 && x + WIDTH > tile.x() && y < tile.y() + 1 && y + HEIGHT > tile.y();
+        return overlaps(tile.x(), tile.y(), 1, 1);
     }
 
+    /** Checks strict rectangle overlap so touching edges alone do not count. */
+    boolean overlaps(double left, double bottom, double width, double height) {
+        return x < left + width && x + WIDTH > left && y < bottom + height && y + HEIGHT > bottom;
+    }
+
+    /** Converts a world coordinate to its containing cell, including below zero. */
     private static int cell(double value) {
         return (int) Math.floor(value);
     }

@@ -44,25 +44,28 @@ assets/
 - **Tile Size:** `18 × 18` pixels
 - **Grid Layout:** 20 columns × 9 rows
 
-| Element | Grid (Row, Col) | Tile ID | Description |
+Both sheets use zero-based `(column, row)` coordinates from the top left. Level coordinates start at the bottom left. Numbers in parentheses after object names are map IDs.
+
+| Element | Grid (column, row) | Tile file | Description |
 | :--- | :--- | :--- | :--- |
-| **Grass Top** | Row 0, Col 1 | `tile_0001` | Flat grass top ground surface |
-| **Grass Slope Left** | Row 0, Col 0 | `tile_0000` | Left diagonal grassy slope |
-| **Grass Slope Right**| Row 0, Col 2 | `tile_0002` | Right diagonal grassy slope |
-| **Floating Grass** | Row 1, Col 0..2 | `tile_0020..0022` | Floating grass platform (left, center, right) |
-| **Dirt Filler** | Row 1, Col 1 | `tile_0021` | Underground dirt block |
-| **Wall Block (`0`)** | Row 6, Col 0 | `tile_0120` | Solid stone brick wall block |
-| **World Border (`1`)**| Row 6, Col 9 | `tile_0129` | Reinforced steel bedrock border block |
-| **Hazard Border (`1`)**| Row 6, Col 10 | `tile_0130` | Industrial hazard border block |
-| **Platform** | Row 5, Col 10 | `tile_0110` | **Semi-solid one-way platform** (jump up through, press Down to drop down) |
-| **Entry Door (`2`)** | Row 2 & 3, Col 16 | `tile_0056 & 0076`| Two-tile tall arched entrance door (top + bottom) |
-| **Exit Flag (`3`)** | Row 5, Col 11 | `tile_0111` | Level exit goal flag |
-| **Spikes Trap (`4`)**| Row 3, Col 8 | `tile_0068` | Static floor spikes hazard |
-| **Golden Key (`6`)** | Row 1, Col 7 | `tile_0027` | Collectible key to unlock the exit |
-| **Lock Block** | Row 1, Col 8 | `tile_0028` | Locked obstacle block requiring a key |
-| **Coin** | Row 7, Col 11–12 | `tile_0151..0152` | Score collectible coin |
-| **Heart / Life** | Row 8, Col 6 | `tile_0166` | Collectable life (heart) |
-| **Power-up** | Row 8, Col 10 | `tile_0170` | Power-up icon (speed boots) |
+| **Grass Top** | (0–3, 0) | `tile_0000..0003` | Grass-topped ground variants |
+| **Grass Blocks** | (0–3, 1) | `tile_0020..0023` | Grass-topped dirt blocks |
+| **Dirt Filler** | (4, 1) | `tile_0024` | Underground dirt block |
+| **Wall Block (`0`)** | (0, 6) | `tile_0120` | Solid wall |
+| **World Border (`1`)** | (6, 1) | `tile_0026` | Solid wooden crate |
+| **Hazard Border (`1`)** | — | — | Industrial hazard border block. 素材表中未找到 |
+| **Entry Door (`2`)** | (10, 7), (10, 6), (10, 5) | `tile_0150`, `tile_0130`, `tile_0110` | Base at spawn, middle one cell above, top two cells above |
+| **Exit Flag (`3`)** | (11, 6), (11, 5) | `tile_0131`, `tile_0111` | Pole at exit, flag one cell above |
+| **Spikes Trap (`4`)** | (8, 3) | `tile_0068` | Floor spikes in the lower half of the tile |
+| **Golden Key (`6`)** | (7, 1) | `tile_0027` | Collectible key to unlock the exit |
+| **Platform (`7`)** | (6, 7) | `tile_0146` | One-way wooden plank |
+| **Lock Block** | (8, 1) | `tile_0028` | Keyhole block |
+| **Coin** | (11–12, 7) | `tile_0151..0152` | Coin frames |
+| **Heart** | (4–6, 2) | `tile_0044..0046` | Full, half and empty hearts |
+| **Power-up** | — | — | Speed boots power-up icon. 素材表中未找到 |
+| **Digits** | (0–19, 8) | `tile_0160..0179` | Two sets of digits from 0 to 9 |
+
+The extra door and flag pieces draw behind actors. Only the base cells define the spawn and exit.
 
 ---
 
@@ -71,15 +74,16 @@ assets/
 - **Cell Size:** `24 × 24` pixels
 - **Grid Layout:** 9 columns × 3 rows
 
-| Category | Grid (Row, Col) | Description |
+| Category | Grid (column, row) | Description |
 | :--- | :--- | :--- |
-| **Player (Green Hero)** | Row 0, Col 0 | Idle standing pose |
-| **Player (Green Hero)** | Row 0, Col 1 | Walking stride pose |
-| **Blue Hero Skin** | Row 0, Col 2–3 | Alternate character skin (idle, walk) |
-| **Pink Hero Skin** | Row 0, Col 4–5 | Alternate character skin (idle, walk) |
-| **Yellow Hero Skin** | Row 0, Col 6–7 | Alternate character skin (idle, walk) |
-| **Patrol Enemy (`5`)** | Row 1, Col 2–3 | Walking Beetle / Bug (Patrol behavior: moves left/right) |
-| **Small Critter (`5`)** | Row 1, Col 4–5 | Secondary walking critter |
-| **Jump Enemy (`5`)** | Row 2, Col 0–2 | Slime / Frog (Jump behavior: jumps at regular intervals) |
-| **Attack Enemy (`5`)** | Row 2, Col 3–5 | Flying Bat (Attack behavior: flaps wings and charges/dives) |
-| **Spiky Monster (`5`)** | Row 2, Col 6–8 | Armored spiky snail obstacle |
+| **Player (Green Hero)** | (0, 0), (1, 0) | First frame at rest, both while walking, second while airborne |
+| **Blue Hero Skin** | (2–3, 0) | Alternate character skin (idle, walk) |
+| **Pink Hero Skin** | (4–5, 0) | Alternate character skin (idle, walk) |
+| **Yellow Hero Skin** | (6–7, 0) | Alternate character skin (idle, walk) |
+| **Patrol Enemy (`5`)** | (0, 2), (1, 2) | Small blue monster with both frames aligned to the floor |
+| **Small Critter (`5`)** | (4–5, 1) | Small yellow fish-like creature with a forked tail. Intended as a secondary walking critter. |
+| **Jump Enemy (`5`)** | (0–2, 2) small, (3–5, 2) large | Blue monsters with gray feet and a flattened pose in each set. Intended to jump at regular intervals. |
+| **Attack Enemy (`5`)** | (6–8, 2) | Orange flying creature with gray wings. Intended to flap its wings and charge or dive. |
+| **Spiky Monster (`5`)** | (6–8, 1) | Armored obstacle with a red shell and a single gray spike on top. |
+
+The player and patrol frames face left. The game mirrors them for rightward travel and keeps the last facing direction at rest.
