@@ -2,6 +2,10 @@
 
 停电后，维修员穿过屋顶，找到中继钥匙，再到出口恢复广播。这是基于 FoP 的 Java / libGDX 模板搭出的第一个可玩版本。
 
+**维修员角色预览**　[动作演示](docs/technician.gif) · [关卡试装](docs/technician-level.gif) · [透明图集](assets/platformer/technician/technician.png) · [切帧说明](assets/ASSETS.md#4-radio-technician-animation-preview)。当前正式游戏仍使用原角色。
+
+计划由 `GameAssets` 加载独立图集，由玩家动画类根据移动、跳跃、冲刺和受伤状态选帧。`WorldRenderer` 按脚底对齐，`PlayerEffects` 为残影保留当时的冲刺姿势。触碰已开放的出口时立即结算，画面落地后再播放维修动作。保持现有碰撞箱、固定步长、BFS 和敌人贴图。
+
 ## 开始运行
 
 用 IntelliJ IDEA 打开仓库根目录，选择 **Run (Gradle)**。在 Windows PowerShell 也可以运行以下命令。项目使用 Java 17。

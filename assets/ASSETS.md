@@ -1,6 +1,6 @@
 # 2D Platformer Asset Documentation
 
-This directory contains all the 2D platformer graphical and audio assets for the FoP Project. All assets are licensed under **CC0 (Creative Commons Zero / Public Domain)** created by Kenney (https://kenney.nl) and OpenGameArt.
+This directory contains the graphical and audio assets for the FoP Project. The starter documentation credits the original CC0 game art to Kenney (https://kenney.nl) and OpenGameArt. The radio technician is a separate, AI-generated character for Last Signal.
 
 ---
 
@@ -87,3 +87,18 @@ The extra door and flag pieces draw behind actors. Only the base cells define th
 | **Jump Enemy (`9`)** | (8, 2), (7, 2) | Orange creature with folded wings at rest and extended wings in the air. |
 
 The player and patrol frames face left. The game mirrors them for rightward travel and keeps the last facing direction at rest.
+
+## 4. Radio technician animation preview
+
+The [source PNG](platformer/technician/technician.png) was generated with the built-in OpenAI image generation tool using the [character prompt](../docs/technician-prompt.txt). The [libGDX atlas](platformer/technician/technician.atlas) defines 16 independently positioned regions in the original transparent 1254 × 1254 PNG. The current gameplay screen still uses the starter character.
+
+| Sheet row | Regions from left to right | Suggested playback |
+| --- | --- | --- |
+| 1 | `idle` 0, `idle` 1, `hurt`, `repair` | Hold the open-eye idle pose, blink briefly, recoil on life loss and kneel when restoring the relay. |
+| 2 | `run` 0–3 | First half of the running cycle. |
+| 3 | `run` 4–7 | Second half of the cycle. Loop all eight at 80 ms per frame as a starting point. |
+| 4 | `rise`, `fall`, `dash`, `land` | Use vertical velocity for the air poses, the dash timer for the burst and a short grounded transition for landing. |
+
+Load the atlas once per game screen. Use `findRegions("run")` for the indexed sequence and `findRegion("dash")` for individual poses. Each untrimmed region is 288 × 280 pixels with the foot anchor at (144, 4) measured from its lower left. Use the same scale for every pose, approximately `0.9f / 270f` tiles per pixel. Flip separate region copies for leftward movement because the source artwork faces right.
+
+The [animation preview](../docs/technician.gif) and [level replay](../docs/technician-level.gif) were rendered using a temporary libGDX preview. The level replay uses the existing mechanics map, physics and HUD. The landing at the exit is a visual transition after the score freezes.

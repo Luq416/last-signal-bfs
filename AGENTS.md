@@ -58,7 +58,9 @@ Last Signal 是基于 Java 17 和 libGDX 的 2D 平台游戏。停电后，维�
 
 个人独立版对应桌面的 `last-signal-bfs`，IDEA 显示名配置为 `personal`，远程仓库为 `Luq416/last-signal-bfs`。
 
-截至 2026-12-22，阶段 1（重构）和阶段 2（角色、障碍和道具）已完成，Gradle 构建和自动回归通过。下一步等待用户指定阶段 3，未自动提交 Git。
+截至 2026-12-22，阶段 1（重构）和阶段 2（角色、障碍和道具）已完成，Gradle 构建和自动回归通过。本次按用户明确要求，将阶段 1、阶段 2 和维修员图集分成三次提交，同步目标为个人仓库 `main`。后续仍遵守不自动提交的规则。
+
+- **角色美术预览**　新增广播维修员 16 帧图集和两份 GIF。图集默认朝右，切帧、脚底对齐与左右镜像已在临时 libGDX 回放中核对。正式游戏仍使用原角色，下一步待用户决定是否接入。尚未开始阶段 3。
 
 - **现有实现**　`GameObjectFactory` 负责从地图创建物体及重生时创建角色。`GameObject` 统一检查接触。`GameScreen` 协调输入、画面与切屏，`GameWorld.advance` 累加 delta，按每秒 120 个物理步处理规则。音效和重生闪烁监听本局事件。物理与 BFS 仍可脱离图形界面运行。
 - **阶段 2**　左右 Shift 冲刺，锁门提示“需要钥匙”，无钥匙地图直接开放。锁门碰撞仅由 `GameWorld` 为玩家设置。`5` 仍为巡逻敌人，`8–14` 依次为攻击敌人、跳跃敌人、漏电电线、爱心、加速、护盾、信号碎片。后续新编号从 15 开始。规则、计分和试玩路线见 README。
@@ -77,6 +79,7 @@ Last Signal 是基于 Java 17 和 libGDX 的 2D 平台游戏。停电后，维�
 | 2026-12-22 | 个人版流程补充 | 仅更新 `AGENTS.md`，明确工作目录核对与逐阶段记录。Git Bash 启动受限，`sh gradlew build` 未启动 Gradle，改用 `gradlew.bat build --offline --no-daemon --console=plain` 构建成功。未试玩。 |
 | 2026-12-22 | 阶段 1 · 重构与回归 | 调整 GameObject、GameObjectFactory、GameWorld、GameScreen、InputController、AudioManager 六个 Java 文件，分步编译通过。新增 GameplayCheck.java 和 RouteCheck.java，更新 core/build.gradle、README.md 与 AGENTS.md。Git Bash 启动受限，`sh gradlew build` 未启动 Gradle。改用 `gradlew.bat build --offline --no-daemon --console=plain --rerun-tasks`，7 项任务全部执行成功。固定地图、五档帧率、种子 0–999 及独立画面对比通过。未真人试玩或试听。 |
 | 2026-12-22 | 阶段 2 · 角色、障碍和道具 | 新增 10 个文件，更新 22 个文件，明细见下。沙箱内 Git Bash 启动受限，沙箱外重跑 `sh gradlew build` 成功，6 项执行、1 项已是最新。三张固定地图、五档帧率、独立机制和 1,000 个随机种子通过。另做 10,000 个种子的基础跳跃回放、隐藏窗口回放和 OGG 解码检查。桌面 JAR 已包含新图及音效。未真人试玩或试听。 |
+| 2026-12-22 | 维修员图集与预览 | 新增 `assets/platformer/technician/technician.png` 和 `technician.atlas`、`docs/technician.gif`、`docs/technician-level.gif`、`docs/technician-prompt.txt`，更新 README.md、assets/ASSETS.md、AGENTS.md。临时 libGDX 回放验证 16 帧、脚底对齐及测试关 5530 分结算，两份 GIF 分别解码 48、106 帧。根目录 `sh gradlew build` 通过，桌面 JAR 包含两份图集文件。未替换正式角色，未真人试玩。 |
 
 ### 阶段 2 文件清单
 
