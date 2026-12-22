@@ -54,7 +54,7 @@ Both sheets use zero-based `(column, row)` coordinates from the top left. Level 
 | **Grass Top** | (0–3, 0) | `tile_0000..0003` | Grass-topped ground variants |
 | **Grass Blocks** | (0–3, 1) | `tile_0020..0023` | Grass-topped dirt blocks |
 | **Dirt Filler** | (4, 1) | `tile_0024` | Underground dirt block |
-| **Wall Block (`0`)** | (0, 6) | `tile_0120` | Solid wall |
+| **Wall (`0`)** | (0–3, 2/3/6/7) | `tile_0040..0043`, `0060..0063`, `0120..0123`, `0140..0143` | Orange terrain with neighbor-selected edges |
 | **World Border (`1`)** | (6, 1) | `tile_0026` | Solid wooden crate |
 | **Hazard Border (`1`)** | — | — | Industrial hazard border block. 素材表中未找到 |
 | **Entry Door (`2`)** | (10, 7), (10, 6), (10, 5) | `tile_0150`, `tile_0130`, `tile_0110` | Base at spawn, middle one cell above, top two cells above |
@@ -69,6 +69,8 @@ Both sheets use zero-based `(column, row)` coordinates from the top left. Level 
 | **Shield (`13`)** | (7, 3) | `tile_0067` | Blue gem with a cyan shield outline |
 | **Signal fragment (`14`)** | (11, 7) | `tile_0151` | Gold coin |
 | **Digits** | (0–19, 8) | `tile_0160..0179` | Two sets of digits from 0 to 9 |
+
+The enlarged sheet shows a complete orange cap and lower outline on row 2, the open-bottom surface on row 3, continuous fill on row 6 and the underside on row 7. WallTiles chooses columns 0, 1, 2 and 3 for isolated, left, middle and right cells. Only other ID 0 cells connect. This has no effect on collision, border crates or one-way planks.
 
 The extra door and flag pieces draw behind actors. Only the base cells define the spawn and exit.
 

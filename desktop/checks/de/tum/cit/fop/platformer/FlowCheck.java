@@ -11,6 +11,7 @@ import com.badlogic.gdx.graphics.Pixmap;
 import com.badlogic.gdx.graphics.PixmapIO;
 import com.badlogic.gdx.graphics.Texture;
 import java.lang.reflect.Proxy;
+import java.io.IOException;
 import java.nio.file.Path;
 import java.util.HashSet;
 import java.util.Set;
@@ -98,6 +99,7 @@ public final class FlowCheck extends ApplicationAdapter {
                 }
                 case 1 -> {
                     wide();
+                    for (int seed : new int[]{7, 42, 999}) generated(seed);
                     game.settings.profile().fullscreen = true;
                     game.display();
                 }
@@ -226,6 +228,28 @@ public final class FlowCheck extends ApplicationAdapter {
                 require(Math.abs(center - p) + 0.5f <= size * 0.4f + 0.001f, "Unsafe camera");
             }
         }
+        key(Keys.ESCAPE);
+    }
+
+    /** Opens the serialized course and follows the verified route to a wide overview. */
+    private void generated(int seed) {
+        var result = BfsLevelGenerator.generate(seed);
+        var file = Gdx.files.local("seed-" + seed + ".properties");
+        try (var writer = file.writer(false, "UTF-8")) {
+            result.map().write(writer);
+        } catch (IOException error) {
+            throw new IllegalStateException(error);
+        }
+        game.levels.open(new LevelCatalog.Level(file, -1));
+        var world = game.session.world;
+        for (var move : result.route()) {
+            for (int tick = 0; tick < move.steps(); tick++) {
+                world.step(move.directionAt(tick), tick == 0 && move.jump(), tick == 0 && move.drop());
+            }
+            if (world.player().x() >= result.map().width() * 0.34f) break;
+        }
+        game.session.zoom(7);
+        capture("seed-" + seed);
         key(Keys.ESCAPE);
     }
 

@@ -13,6 +13,7 @@ final class WorldRenderer implements GameObject.Painter {
     private final GameAssets assets;
     private final CameraController camera;
     private final UiCanvas ui;
+    private final LevelMap level;
     private final Texture pixel;
     private final PlayerEffects effects;
 
@@ -20,6 +21,7 @@ final class WorldRenderer implements GameObject.Painter {
     WorldRenderer(PlatformerGame game, GameAssets assets, LevelMap level, GameEvents events) {
         batch = game.getSpriteBatch();
         this.assets = assets;
+        this.level = level;
         camera = new CameraController(level);
         ui = game.ui;
         pixel = game.getSkin().get("white", Texture.class);
@@ -101,7 +103,8 @@ final class WorldRenderer implements GameObject.Painter {
     @Override
     public void tile(Sprite sprite, int x, int y) {
         float bottom = sprite == Sprite.CABLE ? y - 0.27f : y;
-        batch.draw(assets.frame(sprite, false), x, bottom, 1, 1);
+        var frame = sprite == Sprite.WALL ? assets.wall(WallTiles.at(level, x, y)) : assets.frame(sprite, false);
+        batch.draw(frame, x, bottom, 1, 1);
         if (sprite == Sprite.SHIELD) {
             batch.setColor(0.32f, 0.92f, 1, 1);
             batch.draw(pixel, x + 0.1f, y + 0.86f, 0.8f, 0.05f);

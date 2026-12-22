@@ -26,6 +26,7 @@ final class GameAssets implements Disposable {
     private final EnumMap<Sprite, TextureRegion> mirrored = new EnumMap<>(Sprite.class);
     private final EnumMap<PlayerAnimator.Pose, TextureRegion[]> technician =
             new EnumMap<>(PlayerAnimator.Pose.class);
+    private TextureRegion[][] terrainFrames;
     private final List<Disposable> owned = new ArrayList<>();
 
     /** Tracks each resource once, even when several objects share it. */
@@ -43,6 +44,7 @@ final class GameAssets implements Disposable {
     void loadSprites() {
         loadTechnician();
         Texture terrain = texture("platformer/tilemap_packed.png");
+        terrainFrames = TextureRegion.split(terrain, 18, 18);
         Texture actors = texture("platformer/tilemap-characters_packed.png");
         for (Sprite sprite : Sprite.values()) {
             int size = sprite.character ? 24 : 18;
@@ -77,6 +79,11 @@ final class GameAssets implements Disposable {
     /** Returns the original region or its precomputed right-facing copy. */
     TextureRegion frame(Sprite sprite, boolean right) {
         return (right ? mirrored : frames).get(sprite);
+    }
+
+    /** Resolves a pre-sliced wall variant without allocating another texture. */
+    TextureRegion wall(WallTiles.Frame frame) {
+        return terrainFrames[frame.row()][frame.column()];
     }
 
     /** Loads a packed sprite sheet using its project-relative path. */

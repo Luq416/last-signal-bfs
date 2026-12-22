@@ -1,68 +1,69 @@
 package de.tum.cit.fop.platformer;
 
-import de.tum.cit.fop.platformer.BfsLevelGenerator.Platform;
 import java.io.IOException;
 import java.io.StringReader;
 import java.io.StringWriter;
+import java.util.EnumMap;
+import java.util.HashSet;
+import java.util.Locale;
+import java.util.Set;
 
-/** Plays generated routes with ordinary movement after saving and reloading the map. */
+/** Verifies generated courses by feeding the search inputs to the production player. */
 final class RouteCheck {
     /** Prevents construction of this test helper. */
     private RouteCheck() { }
 
-    /** Runs each seed in a fresh world and identifies the failing map on error. */
+    /** Measures completed runs, rejected candidates and accepted fragment frequencies. */
     static void verifySeeds(int count) throws IOException {
+        var frequencies = new EnumMap<LevelPiece, Integer>(LevelPiece.class);
+        int retries = 0;
+        int firstTry = 0;
+        int maxRetries = 0;
+        int finished = 0;
+        Set<String> layouts = new HashSet<>();
         for (int seed = 0; seed < count; seed++) {
             BfsLevelGenerator.Result result = BfsLevelGenerator.generate(seed);
-            StringWriter file = new StringWriter();
-            result.map().write(file);
-            LevelMap level = LevelMap.read(new StringReader(file.toString()));
-            GameWorld world = new GameWorld(level, new GameEvents());
-            for (Platform target : result.route()) {
-                approach(world, level, target);
-                if (world.finished()) break;
-                if (world.lives() != 3 || !target.supports(world.player().body)) {
-                    throw new AssertionError("Seed " + seed + " missed " + target);
+            String encoded = encode(result.map());
+            layouts.add(encoded);
+            var repeat = BfsLevelGenerator.generate(seed);
+            if (!encoded.equals(encode(repeat.map())) || repeat.retries() != result.retries()
+                    || !repeat.route().equals(result.route())) throw new AssertionError("Unstable seed " + seed);
+            if (result.retries() == 0) firstTry++;
+            retries += result.retries();
+            maxRetries = Math.max(maxRetries, result.retries());
+            Set<LevelPiece> seen = new HashSet<>();
+            int index = 0;
+            for (LevelPiece piece : result.pieces()) {
+                if (!seen.add(piece) || piece.beat.ordinal() != index++ % 3) {
+                    throw new AssertionError("Broken rhythm " + seed);
+                }
+                frequencies.merge(piece, 1, Integer::sum);
+            }
+            GameWorld world = new GameWorld(LevelMap.read(new StringReader(encoded)), new GameEvents());
+            for (LevelChecker.Move move : result.route()) {
+                for (int tick = 0; tick < move.steps(); tick++) {
+                    if (tick == 0 && move.jump() && !world.player().body.grounded) {
+                        throw new AssertionError("Ungrounded jump " + seed);
+                    }
+                    world.step(move.directionAt(tick), tick == 0 && move.jump(), tick == 0 && move.drop());
+                    if (world.lives() != 3 || world.speedSteps() != 0 || world.player().cooldown() != 0) {
+                        throw new AssertionError("Damage or assisted move " + seed);
+                    }
                 }
             }
-            if (!world.finished() || !world.hasKey() || world.lives() != 3) {
-                throw new AssertionError("Seed " + seed + " did not finish with the key and all lives");
-            }
+            if (!world.finished() || !world.hasKey()) throw new AssertionError("Unfinished seed " + seed);
+            finished++;
         }
-        System.out.println("Passed: " + count + " generated maps (seeds 0.." + (count - 1) + ")");
+        System.out.printf(Locale.ROOT, "Passed: %d/%d (%.2f%%), %d unique maps, %d first try, "
+                        + "%d retries total, %.3f mean, %d max%n",
+                finished, count, 100.0 * finished / count, layouts.size(), firstTry, retries, (double) retries / count, maxRetries);
+        System.out.println("Accepted pieces: " + frequencies);
     }
 
-    /** Walks to a marker or jumps to the next roof, with a timeout for unreachable targets. */
-    private static void approach(GameWorld world, LevelMap level, Platform target) {
-        PlatformMotion body = world.player().body;
-        // A route may cross the final roof on the way back to a lower key.
-        // Aim beside the lock on that visit, keeping the real landing check intact.
-        int goal = target.middle();
-        if (!world.exitOpen() && target.marker().equals(level.first(LevelMap.EXIT))) {
-            goal = target.left();
-        }
-        for (int step = 0; step < 400 && world.running() && world.lives() == 3; step++) {
-            int direction = steer(body, goal);
-            if (target.supports(body) && direction == 0) return;
-            boolean jump = body.grounded && !target.supports(body) && canLand(level, body, target, goal);
-            world.step(direction, jump, false);
-        }
-    }
-
-    /** Probes one grounded jump without moving the real player. */
-    private static boolean canLand(LevelMap level, PlatformMotion body, Platform target, int goal) {
-        PlatformMotion probe = new PlatformMotion(body.x, body.y, true);
-        for (int step = 0; step < 180; step++) {
-            probe.step(level, steer(probe, goal), step == 0, false);
-            if (probe.grounded) return target.supports(probe);
-        }
-        return false;
-    }
-
-    /** Aims for the chosen cell and stops within one horizontal step. */
-    private static int steer(PlatformMotion body, int goal) {
-        double distance = goal + 0.5 - (body.x + PlatformMotion.WIDTH / 2);
-        if (Math.abs(distance) < 0.044) return 0;
-        return distance > 0 ? 1 : -1;
+    /** Serializes with the same stable cell order as the desktop exporter. */
+    private static String encode(LevelMap map) throws IOException {
+        StringWriter writer = new StringWriter();
+        map.write(writer);
+        return writer.toString();
     }
 }

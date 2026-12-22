@@ -1,146 +1,74 @@
 package de.tum.cit.fop.platformer;
 
-import java.util.ArrayDeque;
 import java.util.ArrayList;
-import java.util.Collections;
+import java.util.Arrays;
 import java.util.HashMap;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Random;
-import java.util.Set;
+import java.util.SplittableRandom;
+import static de.tum.cit.fop.platformer.LevelMap.*;
 
-/** Builds candidate rooftops, searches their jump graph, and exports a playable route. */
+/** Stitches seeded sections and returns only candidates verified on the complete cell grid. */
 final class BfsLevelGenerator {
-    private static final int STAGES = 7;
     private static final int MAX_ATTEMPTS = 60;
+    private static final int BEATS = 6;
 
-    /** Contiguous solid cells on one row, with both endpoints included. */
-    record Platform(int left, int right, int row) {
-        /** Chooses a central column for the platform marker. */
-        int middle() {
-            return (left + right) / 2;
-        }
+    /** Stores accepted section order, rejected candidates and the exact replay inputs. */
+    record Result(LevelMap map, List<LevelChecker.Move> route, List<LevelPiece> pieces, int retries) { }
 
-        /** Places an entry, key or exit immediately above the platform. */
-        LevelMap.Cell marker() {
-            return new LevelMap.Cell(middle(), row + 1);
-        }
+    /** Prevents construction of the seeded generator. */
+    private BfsLevelGenerator() { }
 
-        /** Tests whether a grounded body overlaps the top of this platform. */
-        boolean supports(PlatformMotion player) {
-            return player.grounded && player.y == row + 1
-                    && player.x + PlatformMotion.WIDTH > left && player.x < right + 1;
-        }
-    }
-
-    /** Distinguishes visits to a platform before and after the key pickup. */
-    private record SearchState(Platform platform, boolean hasKey) { }
-    /** Final map and its verified sequence of landings. */
-    record Result(LevelMap map, List<Platform> route) { }
-
-    /** Builds seeded candidates and verifies reachability again after pruning. */
+    /** Draws from one seeded stream throughout retries, preserving reproducibility. */
     static Result generate(long seed) {
-        Random random = new Random(seed);
-        for (int attempt = 0; attempt < MAX_ATTEMPTS; attempt++) {
-            List<Platform> candidates = new ArrayList<>();
-            List<Platform> mainPlatforms = new ArrayList<>();
-            int left = 1;
-            int row = 2;
-            for (int stage = 0; stage < STAGES; stage++) {
-                int right = left + random.nextInt(3, 6) - 1;
-                Platform platform = new Platform(left, right, row);
-                candidates.add(platform);
-                mainPlatforms.add(platform);
-                if (stage > 0 && stage < STAGES - 1 && random.nextBoolean()) {
-                    candidates.add(new Platform(left, right, row + 3));
-                }
-                left = right + random.nextInt(2, 4);
-                row = Math.max(1, Math.min(4, row + random.nextInt(-1, 2)));
-            }
-
-            Platform start = mainPlatforms.get(0);
-            Platform key = mainPlatforms.get(STAGES / 2);
-            Platform exit = mainPlatforms.get(STAGES - 1);
-            LevelMap candidateMap = mapOf(candidates, start, key, exit);
-            List<Platform> route = search(candidateMap, candidates, start, key, exit);
-            if (route.isEmpty()) continue;
-
-            List<Platform> selected = List.copyOf(new LinkedHashSet<>(route));
-            LevelMap finishedMap = mapOf(selected, start, key, exit);
-            List<Platform> verifiedRoute = search(finishedMap, selected, start, key, exit);
-            if (!verifiedRoute.isEmpty()) return new Result(finishedMap, verifiedRoute);
+        SplittableRandom random = new SplittableRandom(seed);
+        for (int retry = 0; retry < MAX_ATTEMPTS; retry++) {
+            List<LevelPiece> pieces = choose(random);
+            LevelMap map = stitch(random, pieces);
+            LevelChecker.Result check = LevelChecker.check(map);
+            if (check.reachable()) return new Result(map, check.route(), pieces, retry);
         }
-        throw new IllegalStateException("Could not generate a playable rooftop.");
+        throw new IllegalStateException("No verified route for seed " + seed + " in " + MAX_ATTEMPTS + " attempts");
     }
 
-    /** Fills the chosen rooftops and places the three route markers. */
-    private static LevelMap mapOf(List<Platform> platforms, Platform start, Platform key, Platform exit) {
-        Map<LevelMap.Cell, Integer> tiles = new HashMap<>();
-        for (Platform platform : platforms) {
-            for (int x = platform.left(); x <= platform.right(); x++) {
-                tiles.put(new LevelMap.Cell(x, platform.row()), LevelMap.WALL);
-            }
+    /** Repeats easy, challenge, rest twice and avoids repeating any section within a run. */
+    private static List<LevelPiece> choose(SplittableRandom random) {
+        List<LevelPiece> chosen = new ArrayList<>();
+        LevelPiece.Beat[] rhythm = LevelPiece.Beat.values();
+        for (int i = 0; i < BEATS; i++) {
+            LevelPiece.Beat beat = rhythm[i % rhythm.length];
+            List<LevelPiece> options = Arrays.stream(LevelPiece.values())
+                    .filter(piece -> piece.beat == beat && !chosen.contains(piece)).toList();
+            chosen.add(options.get(random.nextInt(options.size())));
         }
-        tiles.put(start.marker(), LevelMap.ENTRY);
-        tiles.put(key.marker(), LevelMap.KEY);
-        tiles.put(exit.marker(), LevelMap.EXIT);
-        return new LevelMap(tiles);
+        return List.copyOf(chosen);
     }
 
-    /** Finds a shortest sequence of jumps that visits the key before finishing. */
-    private static List<Platform> search(LevelMap map, List<Platform> platforms,
-                                         Platform start, Platform key, Platform exit) {
-        Map<Platform, Set<Platform>> jumps = new HashMap<>();
-        for (Platform platform : platforms) {
-            jumps.put(platform, jumpDestinations(map, platforms, platform));
-        }
-
-        SearchState entry = new SearchState(start, false);
-        ArrayDeque<SearchState> queue = new ArrayDeque<>();
-        Map<SearchState, SearchState> previous = new HashMap<>();
-        queue.addLast(entry);
-        previous.put(entry, null);
-        while (!queue.isEmpty()) {
-            SearchState current = queue.removeFirst();
-            if (current.platform().equals(exit) && current.hasKey()) {
-                List<Platform> route = new ArrayList<>();
-                for (SearchState step = current; step != null; step = previous.get(step)) {
-                    route.add(step.platform());
-                }
-                Collections.reverse(route);
-                return List.copyOf(route);
+    /** Aligns neighboring floor heights and inserts a short, seeded crossing between them. */
+    private static LevelMap stitch(SplittableRandom random, List<LevelPiece> pieces) {
+        Map<Cell, Integer> grid = new HashMap<>();
+        int left = 0;
+        int floor = 3;
+        for (int index = 0; index < pieces.size(); index++) {
+            LevelPiece piece = pieces.get(index);
+            int base = floor - piece.entry;
+            for (var tile : piece.cells.entrySet()) {
+                Cell local = tile.getKey();
+                grid.put(new Cell(left + local.x(), base + local.y()), tile.getValue());
             }
-            for (Platform next : jumps.get(current.platform())) {
-                SearchState nextState = new SearchState(next, current.hasKey() || next.equals(key));
-                if (previous.containsKey(nextState)) continue;
-                previous.put(nextState, current);
-                queue.addLast(nextState);
-            }
+            if (index == 0) marker(grid, left + 1, floor + 1, ENTRY);
+            if (index == 2) marker(grid, left + 2, floor + 1, KEY);
+            floor = base + piece.exit;
+            if (index == pieces.size() - 1) marker(grid, left + piece.width - 2, floor + 1, EXIT);
+            left += piece.width + random.nextInt(3);
         }
-        return List.of();
+        return new LevelMap(grid);
     }
 
-    /** Simulates ordinary jumps from sampled takeoff points in both directions. */
-    private static Set<Platform> jumpDestinations(LevelMap map, List<Platform> platforms, Platform origin) {
-        Set<Platform> destinations = new LinkedHashSet<>();
-        for (int direction : new int[]{1, -1}) {
-            for (double inset : new double[]{0.2, 0.6, 1.0, 1.4}) {
-                double x = direction > 0
-                        ? origin.right() + 1 - PlatformMotion.WIDTH - inset : origin.left() + inset;
-                PlatformMotion jumper = new PlatformMotion(x, origin.row() + 1, true);
-                for (int frame = 0; frame < 180; frame++) {
-                    jumper.step(map, direction, frame == 0, false);
-                    if (jumper.grounded) {
-                        for (Platform landing : platforms) {
-                            if (!landing.equals(origin) && landing.supports(jumper)) destinations.add(landing);
-                        }
-                        break;
-                    }
-                    if (jumper.y < -2) break;
-                }
-            }
+    /** Fails fast if a new drawing would overwrite authored content. */
+    private static void marker(Map<Cell, Integer> grid, int x, int y, int id) {
+        if (grid.putIfAbsent(new Cell(x, y), id) != null) {
+            throw new IllegalStateException("Occupied marker at " + x + "," + y);
         }
-        return destinations;
     }
 }

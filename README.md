@@ -29,12 +29,48 @@
 
 `PlatformerGame` 只保留一局和一个可复用菜单。暂停时 `MenuScreen` 只画上一帧，不调用 `GameWorld.advance`。恢复后第一帧丢弃菜单期间的时间差。`LevelCatalog` 负责主线顺序和读写地图。`Control` 定义默认键，`SettingsPanel` 接收改键和调节操作，`GameSettings` 校验并保存。`UiCanvas` 统一换算鼠标位置和界面尺寸，`Skyline` 用像素块绘制城市。镜头每个轴先在地图内跟随，视野大于地图时尽量完整显示地图，再限制角色到中心的距离不超过视野的 40% 减去半格，给角色留出宽度。
 
-## 先读哪几个文件
+## 阶段 3.5 · 关卡制作
 
-1. [BfsLevelGenerator.java](core/src/de/tum/cit/fop/platformer/BfsLevelGenerator.java) 先生成候选屋顶。每个屋顶记录左端、右端和高度。程序试跳并记录能落在其他屋顶上的跳跃。
-2. 在同一个文件的 `search` 里，BFS 按队列顺序探索 `(所在平台, 是否已拿钥匙)`。找到带着钥匙到达出口的状态后，沿 `previous` 回溯并保留路线上的屋顶。
-3. [PlatformMotion.java](core/src/de/tum/cit/fop/platformer/PlatformMotion.java) 是试跳和玩家操作共用的移动与碰撞规则。
-4. [LevelMap.java](core/src/de/tum/cit/fop/platformer/LevelMap.java) 读写坐标，`GameObjectFactory` 将编号转换为物体。素材说明见 [ASSETS.md](assets/ASSETS.md)。
+### 用文字画地图
+
+把下图保存成 UTF-8 文本，也可直接用 [relay.txt](docs/levels/relay.txt)。从上往下画，每个字符占一格，允许行长度不同。底行对应 y=0，最左列对应 x=0。
+
+```text
+........K...........
+.......===..........
+.S..*...^......*..E.
+######.#####..######
+######.#####..######
+```
+
+| 字符 | 物体与编号 | 字符 | 物体与编号 |
+| --- | --- | --- | --- |
+| 空格或 `.` | 空格子，不输出 | `#` | 墙 0 |
+| `\|` | 边界 1 | `S` | 入口 2 |
+| `E` | 出口 3 | `^` | 地刺 4 |
+| `P` | 巡逻敌人 5 | `K` | 钥匙 6 |
+| `=` | 单向平台 7 | `A` | 攻击敌人 8 |
+| `J` | 跳跃敌人 9 | `~` | 电线 10 |
+| `+` | 爱心 11 | `>` | 加速 12 |
+| `O` | 护盾 13 | `*` | 信号碎片 14 |
+
+在根目录用 PowerShell 执行。输出文件名需以 `.properties` 结尾，为保护已有地图，重复导出时请改用新文件名。
+
+```powershell
+.\gradlew.bat :core:levelTool --args="convert docs/levels/relay.txt generated-worlds/my-relay.properties"
+.\gradlew.bat :core:levelTool --args="check generated-worlds/my-relay.properties"
+.\gradlew.bat :core:levelTool --args="generate 42 generated-worlds/my-42.properties"
+```
+
+[TextMap](core/src/de/tum/cit/fop/platformer/TextMap.java) 集中定义字符。报错中的行、列从 1 开始。把第一行的 K 改成 ? 会报第 1 行第 9 列。漏掉 S 或 E 时在图末位置（最后一行的下一行第 1 列）报告缺少的标记。游戏只加载转换后的课程文件。可从 **Select level** 选取导出的关卡，或用 **Open .properties** 打开[已转换示例](docs/levels/relay.properties)。从左边起跳到木板拿钥匙，越过地刺和最后的缺口到达旗杆。
+
+### 检查和生成
+
+- [LevelTool](core/src/de/tum/cit/fop/platformer/LevelTool.java) 提供转换、检查、种子导出三个命令。地图读写仍由 [LevelMap](core/src/de/tum/cit/fop/platformer/LevelMap.java) 负责。
+- [LevelChecker](core/src/de/tum/cit/fop/platformer/LevelChecker.java) 从入口开始，复制角色身体，用 [PlatformMotion](core/src/de/tum/cit/fop/platformer/PlatformMotion.java) 逐步模拟走、跳、落下和穿过单向平台。BFS 按队列搜索落脚位置和门锁状态，沿途判断地刺、钥匙和出口接触。到达出口后按前驱回溯，得到能重放的输入序列。有多把钥匙时取得任意一把即可。无钥匙地图直接找出口。
+- **仅检查静态地形。** 不模拟敌人、电线时机和道具效果。落脚横坐标先按半格分组，失败时改用八分之一格并尝试空中停步或延迟移动。每条路线保留实际坐标。失败信息标明入口到钥匙或钥匙到出口的哪一段没找到路线，并给出接近目标的可达位置。采样仍可能漏掉特别精细的操作。
+- [LevelPiece](core/src/de/tum/cit/fop/platformer/LevelPiece.java) 定义 12 个片段，记录难度、左右地面高度和机制。[BfsLevelGenerator](core/src/de/tum/cit/fop/platformer/BfsLevelGenerator.java) 用种子依次选两轮简单、挑战、休息片段。六段互不重复，拼好后检查整张地图，失败才重新拼接，最多尝试 60 次。种子 0–999 的实际通关率为 100%，平均重试 0.000 次。[分布、截图与可玩样例](docs/levels/verification.md)。
+- [WallTiles](core/src/de/tum/cit/fop/platformer/WallTiles.java) 只看上下左右的 0 号墙。列按独立、左端、中间、右端取 0、1、2、3，行按单层、顶面、内部、底边取 2、3、6、7。编号 7 的单向木板保持原样。详见[素材说明](assets/ASSETS.md)。
 
 `3,8=0` 表示在 `(3,8)` 放一个墙块。坐标从左下角开始。课程编号为 `0` 墙，`1` 边界，`2` 出生点，`3` 出口，`4` 陷阱，`5` 敌人，`6` 钥匙。项目另用 `7` 表示单向平台。
 
@@ -62,7 +98,7 @@
 
 - `GameObject` 统一处理碰撞范围。移动角色继承 `Actor`，固定物体继承 `TileObject`，其中钥匙、出口和陷阱通过 `Trigger` 实现接触行为。
 - `GameScreen` 每帧从 `InputController` 采样输入，调用 `GameWorld.advance`。每累计 1/120 秒执行一次物理更新。方向可以持续生效，跳跃、下落和冲刺按键只消费一次。
-- `GameWorld` 根据地图和持钥匙状态，只为玩家的 `PlatformMotion` 设置额外碰撞类型。BFS 试跳仍使用普通地形。钥匙从未持有变成已持有时，世界依次发出 `KEY_COLLECTED` 和 `DOOR_OPENED`。
+- `GameWorld` 根据地图和持钥匙状态，只为玩家的 `PlatformMotion` 设置额外碰撞类型。BFS 的试跳副本也按取钥匙前后的状态设置锁门。钥匙从未持有变成已持有时，世界依次发出 `KEY_COLLECTED` 和 `DOOR_OPENED`。
 - `Enemy` 集中处理接触伤害与探路。`PatrolEnemy` 自己决定何时转向，`AttackEnemy` 根据玩家位置追踪，`JumpEnemy` 只控制起跳时机。`Wire` 用同一个阶段控制伤害和画面。`Pickup` 只在效果生效后隐藏。
 - `GameEvents` 将事件通知本局的监听者。`AudioManager` 播放音效，`RespawnProtection` 收到复活事件后启动保护与闪烁。以后可以注册成就监听者。
 - `WorldRenderer` 根据相邻物理位置插值绘制，`CameraController` 跟随玩家。`PlayerEffects` 负责残影、护盾光圈、受伤反馈和镜头偏移。`Hud` 固定在屏幕上，`KeyPrompt` 用像素字绘制中文提示，避免依赖系统字体。`GameAssets` 统一管理整个应用的资源。
@@ -71,12 +107,13 @@
 
 在根目录运行 `sh gradlew build`，Windows PowerShell 可运行 `.\gradlew.bat build`。只跑游戏逻辑回归时，运行 `sh gradlew :core:gameplayCheck` 或 `.\gradlew.bat :core:gameplayCheck`。
 
-Gradle 的 `check` 会调用 `:core:gameplayCheck`。测试放在 `core/checks/`，不需要图形窗口、音频设备或第三方测试库。即使默认的 `:core:test` 显示 `NO-SOURCE`，也可以从 `:core:gameplayCheck` 下的四行 `Passed` 确认回放已执行。
+Gradle 的 `check` 会调用 `:core:gameplayCheck`。测试放在 `core/checks/`，不需要图形窗口、音频设备或第三方测试库。即使默认的 `:core:test` 显示 `NO-SOURCE`，也可以从 `:core:gameplayCheck` 下的五行 `Passed` 确认回放已执行。
 
 - `GameplayCheck` 回放两张原有固定地图，核对通关帧、事件顺序、巡逻敌人和陷阱伤害、掉命保留钥匙、重开重置。将 30、60、120、144、240 FPS 下的普通跳跃和冲刺起跳与 60 个物理步的坐标、冷却对比。
 - `MechanicsCheck` 用小地图逐项验证冲刺、锁门、无钥匙地图、四种道具、掉落、重生保护、电线和三种敌人，再在 `test-mechanics` 做一次完整按键回放，检查开门事件和 5530 分结算。
 - `PlayerAnimationCheck` 记录玩家发出的绘制请求，检查待机两帧、跑步八帧、向左冲刺、起跳下落、落地和多出口地图的维修位置。
-- `RouteCheck` 生成种子 0–999 的关卡，在内存中按地图格式写出并读回，沿 BFS 路线给真实玩家发送移动和地面起跳输入。部分路线先经过出口屋顶，再折返拿低处的钥匙，第一次经过时瞄准锁旁的地面。每关都要拿到钥匙、触发出口且保留三条命，不使用冲刺或加速。
+- `LevelToolCheck` 覆盖墙体 16 种邻接状态、字符坐标和错误提示、不规则地形、空中拾取、折返、单向平台和两段失败定位。
+- `RouteCheck` 对种子 0–999 各生成两次，对照路线和地图文本，写出再读回。每关都用真实玩家回放，要求拿到钥匙、触发出口且保留三条命，不使用冲刺或加速。
 
 ### 手动试玩 test-mechanics
 

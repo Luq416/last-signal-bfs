@@ -30,4 +30,15 @@ tasks.named('check') {
     dependsOn gameplayCheck
 }
 
+tasks.register('levelTool', JavaExec) {
+    group = 'application'
+    description = 'Convert a drawing, check a course map or export a seed.'
+    classpath = sourceSets.main.runtimeClasspath
+    mainClass = 'de.tum.cit.fop.platformer.LevelTool'
+    workingDir = rootProject.projectDir
+    javaLauncher = javaToolchains.launcherFor {
+        languageVersion = JavaLanguageVersion.of(17)
+    }
+}
+
 eclipse.project.name = appName + "-core"

@@ -28,6 +28,14 @@ final class PlatformMotion {
         this.grounded = grounded;
     }
 
+    /** Copies motion state for a speculative move without affecting the original body. */
+    PlatformMotion(PlatformMotion source) {
+        this(source.x, source.y, source.grounded);
+        verticalSpeed = source.verticalSpeed;
+        dropSteps = source.dropSteps;
+        extraSolid = source.extraSolid;
+    }
+
     /** Applies the shared impulse after the caller authorizes a jump. */
     void startJump() {
         verticalSpeed = JUMP_SPEED;

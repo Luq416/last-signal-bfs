@@ -58,7 +58,9 @@ Last Signal 是基于 Java 17 和 libGDX 的 2D 平台游戏。停电后，维�
 
 个人独立版对应桌面的 `last-signal-bfs`，IDEA 显示名配置为 `personal`，远程仓库为 `Luq416/last-signal-bfs`。
 
-截至 2026-12-22，阶段 1（重构）、阶段 2（角色、障碍和道具）和维修员图集已按用户要求分三次提交并同步至个人仓库 `main`（截至 `f98b3ba`）。2026-12-23，维修员接入和阶段 3 游戏流程已完成。下一步为阶段 3.5 关卡工具。
+截至 2026-12-22，阶段 1（重构）、阶段 2（角色、障碍和道具）和维修员图集已按用户要求分三次提交并同步至个人仓库 `main`（截至 `f98b3ba`）。2026-12-23，维修员接入、阶段 3 和阶段 3.5 均已通过本机构建，按用户要求分三次提交到个人仓库 `Luq416/last-signal-bfs` 的 `main` 分支。下一步可按 README 做真人试玩和试听，后续阶段等待用户安排。
+
+- **阶段 3.5**　墙体按四邻自动选图，行 2、3、6、7 分别用于单层、表面、内部、底边。地图格式和运动规则不变。用 `:core:levelTool` 转换文字图、检查地形或复现种子。12 个片段每关抽取 6 个，简单、挑战、休息走两轮。种子 0–999 各生成两次，复现一致，1,000 关读回回放均成功，998 种不同布局，平均重试 0.000 次。分布、截图和地图见 `docs/levels/verification.md`。
 
 - **阶段 3**　主线顺序 rooftop、test-actors、test-mechanics。导入和随机地图为单关。Esc 或失焦暂停，本次运行回到主菜单可 Continue。设置自动写入工作目录 settings.json。操作和手测见 README，截图在 docs/screens/。应用共享贴图、字体和音频。静音回放已覆盖菜单、结算、暂停、改键、音乐互斥与窗口模式，未真人试听或手动 Alt+Tab。
 
@@ -67,9 +69,9 @@ Last Signal 是基于 Java 17 和 libGDX 的 2D 平台游戏。停电后，维�
 
 - **现有实现**　`GameObjectFactory` 负责从地图创建物体及重生时创建角色。`GameObject` 统一检查接触。`GameScreen` 协调输入、画面与切屏，`GameWorld.advance` 累加 delta，按每秒 120 个物理步处理规则。音效和重生闪烁监听本局事件。物理与 BFS 仍可脱离图形界面运行。
 - **阶段 2**　左右 Shift 冲刺，锁门提示“需要钥匙”，无钥匙地图直接开放。锁门碰撞仅由 `GameWorld` 为玩家设置。`5` 仍为巡逻敌人，`8–14` 依次为攻击敌人、跳跃敌人、漏电电线、爱心、加速、护盾、信号碎片。后续新编号从 15 开始。规则、计分和试玩路线见 README。
-- **自动验证**　常规 `:core:gameplayCheck` 覆盖三张固定地图、独立机制、维修员动画、五档帧率和种子 0–999。阶段 2 另用构建产物回放种子 0–9999，逐关写出、读回，再用真实玩家的基础移动和地面起跳拿钥匙、到达出口，全部保留三条命。种子 196、231、600 的路线先经出口屋顶再折返，已让回放控制器第一次经过时瞄准锁旁的地面。BFS 生成器未改。
+- **自动验证**　常规 `:core:gameplayCheck` 覆盖三张固定地图、独立机制、维修员动画、五档帧率和种子 0–999。阶段 2 另用构建产物回放种子 0–9999，逐关写出、读回，再用真实玩家的基础移动和地面起跳拿钥匙、到达出口，全部保留三条命。种子 196、231、600 的路线先经出口屋顶再折返，已让回放控制器第一次经过时瞄准锁旁的地面。以上 10,000 种子对应旧版生成器。新版本的验证范围见阶段 3.5。
 - **画面与音效**　临时隐藏窗口用 libGDX 回放完整新关，确认残影、盾圈、敌人警示、电线三个阶段、锁门中文提示、受伤红闪与粒子、开门和 5530 分结算。9 个 OGG 文件均能解码，回放关闭音频。尚未真人试玩、试听或确认 IDEA 窗口标题刷新。
-- **已知风险**　隐形边界目前只限制左右移动，下方为坠落死亡，顶部没有硬限制。单帧最多累计 0.1 秒，持续低于 10 FPS 时模拟可能变慢。BFS 以落到钥匙平台作为取钥匙的判断，未模拟完整的拾取和敌人、陷阱交互。
+- **已知风险**　隐形边界目前只限制左右移动，下方为坠落死亡，顶部没有硬限制。单帧最多累计 0.1 秒，持续低于 10 FPS 时模拟可能变慢。静态 BFS 逐步检测钥匙、锁、出口和地刺，忽略敌人、电线时机及道具效果。按落脚位置分组，未找到路线时仍可能存在精细跳法。
 
 ## 已完成阶段
 
@@ -85,6 +87,18 @@ Last Signal 是基于 Java 17 和 libGDX 的 2D 平台游戏。停电后，维�
 | 2026-12-22 | 维修员图集与预览 | 新增 `assets/platformer/technician/technician.png` 和 `technician.atlas`、`docs/technician.gif`、`docs/technician-level.gif`、`docs/technician-prompt.txt`，更新 README.md、assets/ASSETS.md、AGENTS.md。临时 libGDX 回放验证 16 帧、脚底对齐及测试关 5530 分结算，两份 GIF 分别解码 48、106 帧。根目录 `sh gradlew build` 通过，桌面 JAR 包含两份图集文件。未替换正式角色，未真人试玩。 |
 | 2026-12-22 | 维修员接入游戏 | 新增 2 个 Java 文件，更新 11 个 Java 文件和 3 份文档，明细见下。根目录 `sh gradlew build` 通过，6 项执行、1 项已是最新。核对了 JAR 中的图集和动画类。三张固定地图、独立机制、动画、五档帧率与 1,000 个随机种子通过。隐藏窗口回放正式 GameScreen，确认测试关 5530 分结算、重开、触电重生和转身眨眼。回放 GIF 完整解码 106 帧。未真人试玩或试听。 |
 | 2026-12-23 | 阶段 3 · 游戏流程 | 文件见下。沙箱内 Git Bash 启动受限，在沙箱外根目录 `sh gradlew build` 通过，5 项执行、2 项已是最新。固定关、动画、五档帧率和 1,000 种子通过。`:desktop:flowCheck` 通过，640×360、1680×540、2560×1600 全屏和三种结算已截图。50 轮切换受管纹理保持 6 张，静音后端检测两条曲目互斥且退出释放。验证了暂停回调，未手动切换焦点、试听或做长期堆分析。 |
+| 2026-12-23 | 阶段 3.5 · 关卡工具 | 文件见下。沙箱内 Git Bash 启动受限，在沙箱外根目录 `sh gradlew build` 通过，6 项执行、1 项已是最新。静态地图、16 种拼贴、字符报错及 1,000 个种子回放通过。另跑转换、检查、种子导出和 `:desktop:flowCheck`，保存 3 个随机关卡截图及地图。未真人试玩，样本未触发重试分支，未评估敌人和电线时机。 |
+
+### 阶段 3.5 文件清单
+
+以上一阶段末尾为基线，保留维修员和阶段 3 工作。Java 文件省略扩展名。
+
+| 范围 | 新增 | 更新 | 完成内容 |
+| --- | --- | --- | --- |
+| 墙体 | WallTiles | GameAssets、WorldRenderer、assets/ASSETS.md | 放大核验贴图，按相邻墙选择行列，不改原地图或碰撞。 |
+| 制作工具 | TextMap、LevelTool、LevelChecker、LevelPiece | core/build.gradle、BfsLevelGenerator、PlatformMotion | 离线命令、逐格 BFS、片段库及拼接。物理类只增加复制状态的构造器。 |
+| 验收 | LevelToolCheck | GameplayCheck、RouteCheck、FlowCheck | 地形检查、真实角色回放、重复种子、统计与截图。 |
+| 示例和记录 | docs/levels/ 下的 relay.txt、relay.properties、seed-7.properties、seed-42.properties、seed-999.properties、verification.md，docs/screens/ 下的 seed-7.png、seed-42.png、seed-999.png | README.md、AGENTS.md，docs/screens/ 下的 complete、fullscreen-game、fullscreen-pause、game-over、small-game、small-levels、victory、wide-exit、wide-game、wide-pause、wide-zoom 共 11 张 PNG | 手测与答辩说明、验收数据、示例地图和拼贴后的新截图。 |
 
 ### 阶段 3 文件清单
 
