@@ -58,7 +58,9 @@ Last Signal 是基于 Java 17 和 libGDX 的 2D 平台游戏。停电后，维�
 
 个人独立版对应桌面的 `last-signal-bfs`，IDEA 显示名配置为 `personal`，远程仓库为 `Luq416/last-signal-bfs`。
 
-截至 2026-12-22，阶段 1（重构）、阶段 2（角色、障碍和道具）和维修员图集已按用户要求分三次提交并同步至个人仓库 `main`（截至 `f98b3ba`）。维修员图集已接入所有关卡并通过构建与回归。下一步为阶段 3 游戏流程。
+截至 2026-12-22，阶段 1（重构）、阶段 2（角色、障碍和道具）和维修员图集已按用户要求分三次提交并同步至个人仓库 `main`（截至 `f98b3ba`）。2026-12-23，维修员接入和阶段 3 游戏流程已完成。下一步为阶段 3.5 关卡工具。
+
+- **阶段 3**　主线顺序 rooftop、test-actors、test-mechanics。导入和随机地图为单关。Esc 或失焦暂停，本次运行回到主菜单可 Continue。设置自动写入工作目录 settings.json。操作和手测见 README，截图在 docs/screens/。应用共享贴图、字体和音频。静音回放已覆盖菜单、结算、暂停、改键、音乐互斥与窗口模式，未真人试听或手动 Alt+Tab。
 
 - **主角动画**　所有关卡使用 16 帧广播维修员图集。`PlayerAnimator` 按固定物理步选帧，绘制时对齐脚底，向左时镜像。通关立即计分，维修员在实际触碰的出口落地并拿出扳手。回放已核对转身、眨眼、冲刺、受伤重生和通关动作。
 - **后续备选**　用户提到以后可能加入冲刺撞碎墙，等后续阶段明确要求再做。现在普通墙仍挡住冲刺，未新增墙体类型或地图编号。
@@ -82,6 +84,18 @@ Last Signal 是基于 Java 17 和 libGDX 的 2D 平台游戏。停电后，维�
 | 2026-12-22 | 阶段 2 · 角色、障碍和道具 | 新增 10 个文件，更新 22 个文件，明细见下。沙箱内 Git Bash 启动受限，沙箱外重跑 `sh gradlew build` 成功，6 项执行、1 项已是最新。三张固定地图、五档帧率、独立机制和 1,000 个随机种子通过。另做 10,000 个种子的基础跳跃回放、隐藏窗口回放和 OGG 解码检查。桌面 JAR 已包含新图及音效。未真人试玩或试听。 |
 | 2026-12-22 | 维修员图集与预览 | 新增 `assets/platformer/technician/technician.png` 和 `technician.atlas`、`docs/technician.gif`、`docs/technician-level.gif`、`docs/technician-prompt.txt`，更新 README.md、assets/ASSETS.md、AGENTS.md。临时 libGDX 回放验证 16 帧、脚底对齐及测试关 5530 分结算，两份 GIF 分别解码 48、106 帧。根目录 `sh gradlew build` 通过，桌面 JAR 包含两份图集文件。未替换正式角色，未真人试玩。 |
 | 2026-12-22 | 维修员接入游戏 | 新增 2 个 Java 文件，更新 11 个 Java 文件和 3 份文档，明细见下。根目录 `sh gradlew build` 通过，6 项执行、1 项已是最新。核对了 JAR 中的图集和动画类。三张固定地图、独立机制、动画、五档帧率与 1,000 个随机种子通过。隐藏窗口回放正式 GameScreen，确认测试关 5530 分结算、重开、触电重生和转身眨眼。回放 GIF 完整解码 106 帧。未真人试玩或试听。 |
+| 2026-12-23 | 阶段 3 · 游戏流程 | 文件见下。沙箱内 Git Bash 启动受限，在沙箱外根目录 `sh gradlew build` 通过，5 项执行、2 项已是最新。固定关、动画、五档帧率和 1,000 种子通过。`:desktop:flowCheck` 通过，640×360、1680×540、2560×1600 全屏和三种结算已截图。50 轮切换受管纹理保持 6 张，静音后端检测两条曲目互斥且退出释放。验证了暂停回调，未手动切换焦点、试听或做长期堆分析。 |
+
+### 阶段 3 文件清单
+
+开始时已有维修员接入的 14 处修改与 2 个未跟踪文件，详见下方原清单。本阶段在此基础上修改，Java 文件省略扩展名。
+
+| 范围 | 新增 | 更新 | 完成内容 |
+| --- | --- | --- | --- |
+| 流程 | LevelCatalog | PlatformerGame、GameScreen、MenuScreen、DesktopLauncher、GameWorld、LevelMap | 主线、导入、保留当前局面、失焦暂停与结算统计。 |
+| 设置和资源 | GameSettings、Control、SettingsPanel | InputController、AudioManager、GameAssets、.gitignore | JSON、可重绑键位、音量、全屏与应用级资源释放。 |
+| 绘制 | UiCanvas、Skyline | CameraController、Hud、WorldRenderer | 动态视口、缩放、夜景、操作提示与目标箭头。 |
+| 验收 | desktop/checks 下的 FlowCheck、docs/screens/ 的 16 张 PNG | desktop/build.gradle、README.md、assets/ASSETS.md、AGENTS.md | 单独的桌面回放任务、操作说明和验收记录。 |
 
 ### 维修员接入文件清单
 

@@ -5,19 +5,21 @@ import com.badlogic.gdx.audio.Sound;
 import java.util.EnumMap;
 import java.util.Map;
 
-/** Controls playback while the screen's GameAssets owns the audio resources. */
+/** Switches a single active stream and mixes gameplay events at the current volume. */
 final class AudioManager {
-    private final Music music;
+    private final Music menu;
+    private final Music level;
+    private final GameSettings settings;
+    private Music active;
     private final Map<GameEvent, Sound> effects = new EnumMap<>(GameEvent.class);
 
-    /** Opens the looping track for one screen. */
-    AudioManager(GameAssets assets, String track) {
-        music = assets.music(track);
-    }
-
-    /** Loads the level track and subscribes its effects once for this session. */
-    AudioManager(GameAssets assets, GameEvents events) {
-        this(assets, "background");
+    /** Opens both tracks and all effects once for the lifetime of the game. */
+    AudioManager(GameAssets assets, GameSettings settings) {
+        this.settings = settings;
+        menu = assets.music("menu");
+        level = assets.music("background");
+        menu.setLooping(true);
+        level.setLooping(true);
         effects.put(GameEvent.JUMPED, assets.sound("jump"));
         effects.put(GameEvent.LIFE_LOST, assets.sound("hurt"));
         effects.put(GameEvent.KEY_COLLECTED, assets.sound("key"));
@@ -28,25 +30,29 @@ final class AudioManager {
         effects.put(GameEvent.DASHED, effects.get(GameEvent.POWER_UP));
         effects.put(GameEvent.LEVEL_COMPLETED, assets.sound("win"));
         effects.put(GameEvent.GAME_OVER, assets.sound("gameover"));
-        events.listen(this::playEffect);
     }
 
     /** Plays a sound only if this transition has one. */
-    private void playEffect(GameEvent event) {
+    void playEffect(GameEvent event) {
         Sound sound = effects.get(event);
-        if (event == GameEvent.DASHED) sound.play(0.36f, 1.65f, 0);
-        else if (sound != null) sound.play(0.5f);
+        float gain = settings.profile().effects / 100f;
+        if (gain == 0 || sound == null) return;
+        if (event == GameEvent.DASHED) sound.play(gain * 0.72f, 1.65f, 0);
+        else sound.play(gain);
     }
 
-    /** Starts the screen's music. */
-    void play() {
-        music.setLooping(true);
-        music.setVolume(0.25f);
-        music.play();
+    /** Pauses the old track first and resumes the chosen one at its last position. */
+    void select(boolean playing) {
+        Music next = playing ? level : menu;
+        if (next == active) return;
+        if (active != null) active.pause();
+        active = next;
+        volume();
+        active.play();
     }
 
-    /** Stops playback when the screen is hidden. */
-    void stop() {
-        music.stop();
+    /** Applies a music adjustment without restarting the current track. */
+    void volume() {
+        if (active != null) active.setVolume(settings.profile().music / 100f);
     }
 }

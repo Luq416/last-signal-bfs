@@ -4,6 +4,7 @@ import com.badlogic.gdx.Graphics;
 import com.badlogic.gdx.backends.lwjgl3.Lwjgl3Application;
 import com.badlogic.gdx.backends.lwjgl3.Lwjgl3ApplicationConfiguration;
 import com.badlogic.gdx.graphics.glutils.HdpiMode;
+import com.badlogic.gdx.backends.lwjgl3.Lwjgl3WindowAdapter;
 import games.spooky.gdx.nativefilechooser.desktop.DesktopFileChooser;
 
 /** Starts Last Signal using the LWJGL desktop backend. */
@@ -28,6 +29,14 @@ public class DesktopLauncher {
         config.useVsync(true);
         config.setForegroundFPS(60);
 
-        new Lwjgl3Application(new PlatformerGame(new DesktopFileChooser()), config);
+        PlatformerGame game = new PlatformerGame(new DesktopFileChooser());
+        config.setWindowListener(new Lwjgl3WindowAdapter() {
+            /** Also pause when another window receives focus without minimizing this one. */
+            @Override
+            public void focusLost() {
+                game.pause();
+            }
+        });
+        new Lwjgl3Application(game, config);
     }
 }

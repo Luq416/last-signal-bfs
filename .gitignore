@@ -3,6 +3,7 @@
 !src/**/build/
 target/
 /generated-worlds/
+/settings.json
 
 # Taken from https://github.com/github/gitignore
 

@@ -2,66 +2,92 @@ package de.tum.cit.fop.platformer;
 
 import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.Input.Keys;
+import com.badlogic.gdx.InputAdapter;
 
-/** Samples the keyboard once per frame and queues presses until a physics step. */
-final class InputController implements GameWorld.Controls {
-    private int direction;
+/** Routes play shortcuts immediately and queues single presses for the next physics step. */
+final class InputController extends InputAdapter implements GameWorld.Controls {
+    private final GameScreen screen;
+    private final GameSettings settings;
     private boolean jumpPending;
     private boolean dropPending;
     private boolean dashPending;
+    private int direction;
 
-    /** Reads the menu shortcut before handling any gameplay commands. */
-    boolean menuRequested() {
-        return Gdx.input.isKeyJustPressed(Keys.ESCAPE);
+    /** Uses the live profile even after rebinding in the pause menu. */
+    InputController(GameScreen screen, GameSettings settings) {
+        this.screen = screen;
+        this.settings = settings;
     }
 
-    /** Discards queued actions from the old attempt when restarting. */
-    boolean restartRequested() {
-        if (!Gdx.input.isKeyJustPressed(Keys.R)) return false;
-        jumpPending = false;
-        dropPending = false;
-        dashPending = false;
+    /** Handles a single press, including the permanent Escape shortcut. */
+    @Override
+    public boolean keyDown(int key) {
+        Control action = key == Keys.ESCAPE ? Control.PAUSE : settings.action(key);
+        if (action == null) return false;
+        switch (action) {
+            case PAUSE -> screen.pause();
+            case RETRY -> screen.restart();
+            case ZOOM_IN -> screen.zoom(-1);
+            case ZOOM_OUT -> screen.zoom(1);
+            case JUMP -> jumpPending = true;
+            case DROP -> dropPending = true;
+            case DASH -> dashPending = true;
+            default -> { }
+        }
         return true;
     }
 
-    /** Samples held movement and records newly pressed actions. */
-    void poll() {
-        direction = 0;
-        if (Gdx.input.isKeyPressed(Keys.LEFT) || Gdx.input.isKeyPressed(Keys.A)) direction--;
-        if (Gdx.input.isKeyPressed(Keys.RIGHT) || Gdx.input.isKeyPressed(Keys.D)) direction++;
-        jumpPending |= Gdx.input.isKeyJustPressed(Keys.UP) || Gdx.input.isKeyJustPressed(Keys.W)
-                || Gdx.input.isKeyJustPressed(Keys.SPACE);
-        dropPending |= Gdx.input.isKeyJustPressed(Keys.DOWN) || Gdx.input.isKeyJustPressed(Keys.S);
-        dashPending |= Gdx.input.isKeyJustPressed(Keys.SHIFT_LEFT) || Gdx.input.isKeyJustPressed(Keys.SHIFT_RIGHT);
+    /** Uses the same zoom steps for keyboard and wheel input. */
+    @Override
+    public boolean scrolled(float horizontal, float vertical) {
+        screen.zoom(vertical);
+        return true;
     }
 
-    /** Returns the direction held across all physics steps of this frame. */
+    /** Discards unconsumed key edges when leaving play. */
+    void clear() {
+        direction = 0;
+        jumpPending = dropPending = dashPending = false;
+    }
+
+    /** Samples held directions once for every rendered frame. */
+    void poll() {
+        direction = (held(Control.RIGHT) ? 1 : 0) - (held(Control.LEFT) ? 1 : 0);
+    }
+
+    /** Checks all of an action's key bindings. */
+    private boolean held(Control control) {
+        for (int key : settings.keys(control)) if (Gdx.input.isKeyPressed(key)) return true;
+        return false;
+    }
+
+    /** Keeps the direction stable across all steps in the frame. */
     @Override
     public int direction() {
         return direction;
     }
 
-    /** Consumes a jump press exactly once. */
+    /** Consumes a jump press once. */
     @Override
     public boolean takeJump() {
-        boolean jump = jumpPending;
+        boolean pressed = jumpPending;
         jumpPending = false;
-        return jump;
+        return pressed;
     }
 
-    /** Consumes a drop press exactly once. */
+    /** Consumes a drop press once. */
     @Override
     public boolean takeDrop() {
-        boolean drop = dropPending;
+        boolean pressed = dropPending;
         dropPending = false;
-        return drop;
+        return pressed;
     }
 
-    /** Consumes either Shift key once, even on a frame containing several steps. */
+    /** Consumes a dash press once. */
     @Override
     public boolean takeDash() {
-        boolean dash = dashPending;
+        boolean pressed = dashPending;
         dashPending = false;
-        return dash;
+        return pressed;
     }
 }

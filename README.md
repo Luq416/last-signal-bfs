@@ -4,7 +4,7 @@
 
 **广播维修员**　[动作演示](docs/technician.gif) · [关卡预览](docs/technician-level.gif) · [透明图集](assets/platformer/technician/technician.png) · [切帧说明](assets/ASSETS.md#4-radio-technician-animation)。所有关卡默认使用橙色工装、青色围巾的维修员。
 
-`GameAssets` 在进入关卡时加载独立图集。`PlayerAnimator` 利用物理步选择眨眼、奔跑、跳跃、下落、冲刺和落地姿势。加速会同步提高跑步动画的播放速度。`WorldRenderer` 按脚底对齐并在向左时镜像，`PlayerEffects` 负责冲刺残影、受伤后仰和红闪。触碰开放的出口时立即结算，角色在接触的旗杆处落地并掏出扳手。此动作只改变画面，碰撞箱、计分和 BFS 规则保持原样。
+`GameAssets` 在启动时加载独立图集，关闭游戏时统一释放。`PlayerAnimator` 利用物理步选择眨眼、奔跑、跳跃、下落、冲刺和落地姿势。加速会同步提高跑步动画的播放速度。`WorldRenderer` 按脚底对齐并在向左时镜像，`PlayerEffects` 负责冲刺残影、受伤后仰和红闪。触碰开放的出口时立即结算，角色在接触的旗杆处落地并掏出扳手。此动作只改变画面，碰撞箱、计分和 BFS 规则保持原样。
 
 ## 开始运行
 
@@ -14,10 +14,20 @@
 .\gradlew.bat :desktop:run
 ```
 
-- **Generate BFS level** 随机生成一关，将 `.properties` 保存到本地的 `generated-worlds/`，再读取文件并进入游戏。按 Esc 回到菜单后，可以重新打开这一关。
-- **Rooftop demo** 进入固定的屋顶示例。可以把课程关卡放进 `assets/worlds/`，或用 **Open .properties map** 直接选择文件。
-- **方向键 / A、D** 移动，**空格 / 上方向键 / W** 跳跃，**下方向键 / S** 从单向平台落下，**左或右 Shift** 冲刺，**R** 重玩，**Esc** 回菜单。
-- **test-mechanics** 进入阶段 2 的综合练习关。顶部状态栏从左到右显示生命、出口状态、信号碎片、时间、分数和冲刺冷却。
+- **New game** 按顺序进入 Rooftop crossing（rooftop）、Night patrol（test-actors）、Relay station（test-mechanics）。前两关可选 Next，第三关恢复广播后进入 Victory。生命耗尽进入 Game over。每关独立计分。
+- **Select level** 可从任一主线关开始。额外的课程地图放在 `assets/worlds/`，也可以用 **Open .properties** 导入。**Random level** 保存到 `generated-worlds/` 再读回。导入和随机地图为独立关，完成后可以重玩或回主菜单。
+- **Esc** 或切出游戏暂停，选择 Main menu 后可用 **Continue** 原地继续。只保留本次运行中的一局，开始另一关会替换它。关闭程序后仅保留设置和地图。菜单可用鼠标，或方向键选择、Enter 确认、Esc 返回。
+- **A、D / 左右方向键** 移动，**空格 / 上方向键 / W** 跳跃，**S / 下方向键** 从单向平台落下，**左或右 Shift** 冲刺，**R** 重玩，**滚轮或 =、-** 缩放。上方箭头先指向最近的钥匙，解锁后或无钥匙时指向最近的出口。底栏显示每项操作的首选键。
+- **Settings** 点击任意键位再按新键，冲突时提示并保留原键。Esc 始终能暂停或取消改键。音乐和音效每次调节 5%，全屏开关和 Restore defaults 立即生效。libGDX Json 将所有设置保存在工作目录的 `settings.json`，启动时校验类型、范围和重复键。损坏时显示警告并采用默认设置，再次修改设置时保存。
+
+### 流程验收与答辩
+
+1. 在第三关拿到加速后按 Esc 或切换窗口，等几秒再进设置，返回主菜单后继续。敌人、电线、时间、加速和冲刺应从原处接着运行。暂停时切换到 menu.mp3，恢复时从原位置续播 background.mp3。
+2. 尝试把 Jump 设成 A，应提示冲突。改成 J 后回到游戏，检查底栏和实际跳跃，再重启验证保存。进入设置调音量、切换全屏并恢复默认。
+3. 在小窗口和超宽窗口缩放、走到两端再跳，观察角色始终在横纵中间 80%，地图外能看到夜景。过第一关检查下一关，第二关耗尽生命检查重玩，第三关通关检查胜利和收集数。
+4. 可单独执行 `.\gradlew.bat :desktop:flowCheck`，会短暂切换全屏，使用 `build/flow-check/run/` 的测试设置并保存截图。测试使用静音音频后端，检查调用顺序和释放。示例见[小窗口](docs/screens/small-home.png)、[超宽](docs/screens/wide-game.png)、[全屏](docs/screens/fullscreen-game.png)、[结算](docs/screens/victory.png)。
+
+`PlatformerGame` 只保留一局和一个可复用菜单。暂停时 `MenuScreen` 只画上一帧，不调用 `GameWorld.advance`。恢复后第一帧丢弃菜单期间的时间差。`LevelCatalog` 负责主线顺序和读写地图。`Control` 定义默认键，`SettingsPanel` 接收改键和调节操作，`GameSettings` 校验并保存。`UiCanvas` 统一换算鼠标位置和界面尺寸，`Skyline` 用像素块绘制城市。镜头每个轴先在地图内跟随，视野大于地图时尽量完整显示地图，再限制角色到中心的距离不超过视野的 40% 减去半格，给角色留出宽度。
 
 ## 先读哪几个文件
 
@@ -55,7 +65,7 @@
 - `GameWorld` 根据地图和持钥匙状态，只为玩家的 `PlatformMotion` 设置额外碰撞类型。BFS 试跳仍使用普通地形。钥匙从未持有变成已持有时，世界依次发出 `KEY_COLLECTED` 和 `DOOR_OPENED`。
 - `Enemy` 集中处理接触伤害与探路。`PatrolEnemy` 自己决定何时转向，`AttackEnemy` 根据玩家位置追踪，`JumpEnemy` 只控制起跳时机。`Wire` 用同一个阶段控制伤害和画面。`Pickup` 只在效果生效后隐藏。
 - `GameEvents` 将事件通知本局的监听者。`AudioManager` 播放音效，`RespawnProtection` 收到复活事件后启动保护与闪烁。以后可以注册成就监听者。
-- `WorldRenderer` 根据相邻物理位置插值绘制，`CameraController` 跟随玩家。`PlayerEffects` 负责残影、护盾光圈、受伤反馈和镜头偏移。`Hud` 固定在屏幕上，`KeyPrompt` 用像素字绘制中文提示，避免依赖系统字体。`GameAssets` 管理共享资源和各个画面的资源。
+- `WorldRenderer` 根据相邻物理位置插值绘制，`CameraController` 跟随玩家。`PlayerEffects` 负责残影、护盾光圈、受伤反馈和镜头偏移。`Hud` 固定在屏幕上，`KeyPrompt` 用像素字绘制中文提示，避免依赖系统字体。`GameAssets` 统一管理整个应用的资源。
 
 ## 回归检查
 
@@ -75,4 +85,4 @@ Gradle 的 `check` 会调用 `:core:gameplayCheck`。测试放在 `core/checks/`
 3. 从缺口左缘跳上木板，观察红色敌人的感叹号，越过矮墙后观察蓝色巡逻和橙色原地跳跃。留意高处两枚碎片。
 4. 从最后的木板下方走到旗杆，检查“需要钥匙”和锁块碰撞。向左跳上木板拿钥匙，听开门声，返回旗杆检查结算。按 R 再次确认计时和物品重置。
 
-手动检查时，进入 **Rooftop demo** 试跳并拿钥匙到旗杆。进入 **test-actors** 跳上木板拿钥匙，按 S 或下方向键落下，碰刺或敌人检查掉命、闪烁和音效，再按 R 检查重置。按 Esc 回菜单后选 **Generate BFS level**，用普通跳跃通关并观察镜头跟随。
+手动检查时，进入 **Rooftop crossing** 试跳并拿钥匙到旗杆。进入 **test-actors** 跳上木板拿钥匙，按 S 或下方向键落下，碰刺或敌人检查掉命、闪烁和音效，再按 R 检查重置。按 Esc 后选 **Select level → Random level**，用普通跳跃通关并观察镜头跟随。

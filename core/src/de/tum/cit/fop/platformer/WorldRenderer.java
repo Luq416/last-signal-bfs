@@ -3,7 +3,6 @@ package de.tum.cit.fop.platformer;
 import com.badlogic.gdx.graphics.Color;
 import com.badlogic.gdx.graphics.Texture;
 import com.badlogic.gdx.graphics.g2d.SpriteBatch;
-import com.badlogic.gdx.utils.ScreenUtils;
 
 /** Draws scenery, enemies and the player in that order using the shared batch. */
 final class WorldRenderer implements GameObject.Painter {
@@ -13,6 +12,7 @@ final class WorldRenderer implements GameObject.Painter {
     private final SpriteBatch batch;
     private final GameAssets assets;
     private final CameraController camera;
+    private final UiCanvas ui;
     private final Texture pixel;
     private final PlayerEffects effects;
 
@@ -21,8 +21,14 @@ final class WorldRenderer implements GameObject.Painter {
         batch = game.getSpriteBatch();
         this.assets = assets;
         camera = new CameraController(level);
+        ui = game.ui;
         pixel = game.getSkin().get("white", Texture.class);
         effects = new PlayerEffects(batch, pixel, events);
+    }
+
+    /** Applies player-requested changes to the world scale. */
+    void zoom(float amount) {
+        camera.zoom(amount);
     }
 
     /** Updates the world viewport. */
@@ -32,8 +38,8 @@ final class WorldRenderer implements GameObject.Painter {
 
     /** Draws the interpolated world without advancing the simulation. */
     void draw(GameWorld world, double alpha, float delta) {
+        Skyline.draw(ui, (float) world.player().renderX(alpha), false);
         camera.apply(batch, world.player(), alpha, effects.shake(143), effects.shake(101));
-        ScreenUtils.clear(0.10f, 0.16f, 0.25f, 1);
         batch.begin();
         for (TileObject tile : world.tiles()) {
             if (!camera.visible(tile.spawn.x())) continue;

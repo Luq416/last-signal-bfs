@@ -92,6 +92,11 @@ final class LevelMap {
         return tiles;
     }
 
+    /** Counts the markers used in the level summary. */
+    int count(int id) {
+        return (int) tiles.stream().filter(tile -> tile.id() == id).count();
+    }
+
     /** Finds the first occurrence of a required marker or reports a missing ID. */
     Cell first(int id) {
         return tiles.stream().filter(tile -> tile.id() == id).map(Tile::cell).findFirst()

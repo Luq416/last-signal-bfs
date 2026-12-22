@@ -36,7 +36,6 @@ final class GameWorld implements GameObject.Contacts {
     private final List<Wire> wires = new ArrayList<>();
     private Player player;
     private int lives;
-    private boolean hasKey;
     private LevelMap.Cell reachedExit;
     private boolean damaged;
     private double elapsed;
@@ -46,6 +45,7 @@ final class GameWorld implements GameObject.Contacts {
     private int shieldGrace;
     private boolean shield;
     private int fragments;
+    private int keysCollected;
 
     /** Creates the initial session and connects protection to respawn events. */
     GameWorld(LevelMap level, GameEvents events) {
@@ -61,11 +61,11 @@ final class GameWorld implements GameObject.Contacts {
         elapsed = 0;
         ticks = 0;
         fragments = 0;
+        keysCollected = 0;
         speedSteps = 0;
         shieldGrace = 0;
         shield = false;
         lives = 3;
-        hasKey = false;
         reachedExit = null;
         damaged = false;
         spawnPlayer();
@@ -144,7 +144,7 @@ final class GameWorld implements GameObject.Contacts {
     @Override
     public void collectKey() {
         boolean unlock = !exitOpen();
-        hasKey = true;
+        keysCollected++;
         keyHint = 0;
         player.body.setExtraSolid(LevelMap.EMPTY);
         events.emit(GameEvent.KEY_COLLECTED);
@@ -237,12 +237,12 @@ final class GameWorld implements GameObject.Contacts {
 
     /** Reports whether a key has been collected. */
     boolean hasKey() {
-        return hasKey;
+        return keysCollected > 0;
     }
 
     /** Keeps the relay state independent of whether the level contains any key. */
     boolean exitOpen() {
-        return !keyRequired || hasKey;
+        return !keyRequired || hasKey();
     }
 
     /** Displays the locked-door hint briefly after contact ends. */
@@ -263,6 +263,11 @@ final class GameWorld implements GameObject.Contacts {
     /** Returns all signal pieces picked up in this attempt. */
     int fragments() {
         return fragments;
+    }
+
+    /** Counts each key once, including optional keys after unlocking. */
+    int keysCollected() {
+        return keysCollected;
     }
 
     /** Counts whole simulated seconds, frozen on completion or game over. */

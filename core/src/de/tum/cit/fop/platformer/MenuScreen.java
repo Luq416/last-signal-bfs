@@ -1,204 +1,310 @@
 package de.tum.cit.fop.platformer;
 
 import com.badlogic.gdx.Gdx;
+import com.badlogic.gdx.Input;
+import com.badlogic.gdx.Input.Keys;
+import com.badlogic.gdx.InputAdapter;
 import com.badlogic.gdx.ScreenAdapter;
-import com.badlogic.gdx.files.FileHandle;
-import com.badlogic.gdx.graphics.OrthographicCamera;
-import com.badlogic.gdx.scenes.scene2d.Actor;
-import com.badlogic.gdx.scenes.scene2d.Stage;
-import com.badlogic.gdx.scenes.scene2d.ui.Label;
-import com.badlogic.gdx.scenes.scene2d.ui.ScrollPane;
-import com.badlogic.gdx.scenes.scene2d.ui.Table;
-import com.badlogic.gdx.scenes.scene2d.ui.TextButton;
-import com.badlogic.gdx.scenes.scene2d.utils.ChangeListener;
-import com.badlogic.gdx.utils.ScreenUtils;
-import com.badlogic.gdx.utils.viewport.ScreenViewport;
-import com.badlogic.gdx.utils.viewport.Viewport;
-import games.spooky.gdx.nativefilechooser.NativeFileChooserCallback;
-import games.spooky.gdx.nativefilechooser.NativeFileChooserConfiguration;
-import java.io.IOException;
-import java.nio.file.AtomicMoveNotSupportedException;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
-import java.util.Arrays;
-import java.util.Comparator;
-import java.util.concurrent.ThreadLocalRandom;
+import com.badlogic.gdx.math.Vector2;
+import com.badlogic.gdx.utils.Align;
+import java.util.ArrayList;
+import java.util.List;
+import static de.tum.cit.fop.platformer.UiCanvas.*;
 
-/** Lists available maps and starts imported or generated levels. */
-public class MenuScreen extends ScreenAdapter {
+/** A reusable front end with one input owner for all non-playing states. */
+final class MenuScreen extends ScreenAdapter {
+    /** Each page decides which world, if any, is visible behind its controls. */
+    enum Page { HOME, PAUSED, LEVELS, SETTINGS, CLEARED, VICTORY, LOST }
 
-    private final Stage stage;
-    private final GameAssets assets = new GameAssets();
-    private final AudioManager audio = new AudioManager(assets, "menu");
+    /** Coordinates are relative to the centered 960 by 540 design area. */
+    private record Button(String caption, float x, float y, float width, float height, Runnable action) { }
+
     private final PlatformerGame game;
-    private final Label status;
+    private final UiCanvas ui;
+    private final MenuInput input = new MenuInput();
+    private final List<Button> buttons = new ArrayList<>();
+    private final SettingsPanel settings;
+    private List<LevelCatalog.Level> maps = List.of();
+    private Page page;
+    private Page parent;
+    private int first;
+    private int selected;
+    private String message = "";
 
-    /** Creates the Scene2D menu, level list and status label. */
-    public MenuScreen(PlatformerGame game) {
+    /** Creates no independent audio or graphics resources. */
+    MenuScreen(PlatformerGame game) {
         this.game = game;
-        OrthographicCamera camera = new OrthographicCamera();
-        Viewport viewport = new ScreenViewport(camera);
-        stage = new Stage(viewport, game.getSpriteBatch());
-
-        Table table = new Table();
-        table.setFillParent(true);
-        stage.addActor(table);
-
-        Label titleLabel = new Label("Last Signal", game.getSkin(), "title");
-        table.add(titleLabel).padBottom(18).row();
-
-        button(table, "Generate BFS level", this::generateLevel);
-        button(table, "Open .properties map", this::chooseMap);
-        Table levels = new Table();
-        FileHandle demo = GameAssets.resolveAsset("worlds/rooftop.properties");
-        button(levels, "Rooftop demo", () -> openLevel(demo));
-        FileHandle[] courseMaps = courseFolder().list(".properties");
-        addFiles(levels, courseMaps, "rooftop.properties");
-        FileHandle[] generatedMaps = Gdx.files.local("generated-worlds").list(".properties");
-        addFiles(levels, generatedMaps, "");
-        ScrollPane scroll = new ScrollPane(levels, new ScrollPane.ScrollPaneStyle());
-        scroll.setScrollingDisabled(true, false);
-        table.add(scroll).width(345).maxHeight(165).row();
-        status = new Label("", game.getSkin());
-        status.setWrap(true);
-        table.add(status).width(345).padBottom(6).row();
-        button(table, "Exit", () -> Gdx.app.exit());
+        ui = game.ui;
+        settings = new SettingsPanel(game, this);
     }
 
-    /** Adds a menu action to run after the current input event. */
-    private void button(Table table, String text, Runnable action) {
-        TextButton button = new TextButton(text, game.getSkin());
-        table.add(button).width(340).height(45).padBottom(8).row();
-        button.addListener(new ChangeListener() {
-            /** Queues the button action on the application thread. */
-            @Override
-            public void changed(ChangeEvent event, Actor actor) {
-                Gdx.app.postRunnable(action);
-            }
-        });
-    }
-
-    /** Saves a verified random level and opens the saved copy. */
-    private void generateLevel() {
-        long seed = ThreadLocalRandom.current().nextLong();
-        try {
-            BfsLevelGenerator.Result result = BfsLevelGenerator.generate(seed);
-            Path folder = Gdx.files.local("generated-worlds").file().toPath();
-            Files.createDirectories(folder);
-            Path target = folder.resolve("bfs-" + Long.toUnsignedString(seed) + ".properties");
-            Path temporary = Files.createTempFile(folder, ".level-", ".tmp");
-            try {
-                try (var writer = Files.newBufferedWriter(temporary)) {
-                    result.map().write(writer);
-                }
-                try {
-                    Files.move(temporary, target, StandardCopyOption.ATOMIC_MOVE);
-                } catch (AtomicMoveNotSupportedException exception) {
-                    Files.move(temporary, target);
-                }
-            } finally {
-                Files.deleteIfExists(temporary);
-            }
-            openLevel(Gdx.files.absolute(target.toAbsolutePath().toString()));
-        } catch (IOException | RuntimeException exception) {
-            showError(exception);
+    /** Switches pages while preserving the previous menu as the back destination. */
+    void open(Page next) {
+        if (next == Page.SETTINGS || next == Page.LEVELS) parent = page;
+        page = next;
+        message = "";
+        settings.cancel();
+        if (page == Page.LEVELS) {
+            first = 0;
+            maps = game.levels.list();
         }
+        selected = 0;
+        rebuild();
+        if (game.getScreen() != this) game.setScreen(this);
     }
 
-    /** Opens the existing course file chooser for properties files. */
-    private void chooseMap() {
-        NativeFileChooserConfiguration configuration = new NativeFileChooserConfiguration();
-        configuration.title = "Open a platformer .properties map";
-        configuration.directory = Gdx.files.absolute(courseFolder().file().getAbsolutePath());
-        configuration.nameFilter = (directory, name) -> name.endsWith(".properties");
-        game.getFileChooser().chooseFile(configuration, new NativeFileChooserCallback() {
-            /** Queues the chosen file for loading on the application thread. */
-            @Override
-            public void onFileChosen(FileHandle file) {
-                Gdx.app.postRunnable(() -> openLevel(file));
+    /** Updates clickable labels after an edit or a page change. */
+    void rebuild() {
+        buttons.clear();
+        switch (page) {
+            case HOME -> {
+                boolean resume = game.session != null && game.session.world.running();
+                button("Continue", 84, 302, 307, 43, resume ? this::resumeGame : null);
+                button("New game", 84, 252, 307, 43, () -> game.levels.open(LevelCatalog.story(0)));
+                button("Select level", 84, 202, 307, 43, () -> open(Page.LEVELS));
+                button("Settings", 84, 152, 307, 43, () -> open(Page.SETTINGS));
+                button("Exit", 84, 102, 307, 43, Gdx.app::exit);
             }
-
-            /** Leaves the current menu unchanged when selection is cancelled. */
-            @Override
-            public void onCancellation() { }
-
-            /** Passes chooser failures to the menu status label. */
-            @Override
-            public void onError(Exception exception) {
-                Gdx.app.postRunnable(() -> showError(exception));
+            case PAUSED -> {
+                row("Continue", 359, this::resumeGame);
+                row("Restart", 310, game.session::restart);
+                row("Select level", 261, () -> open(Page.LEVELS));
+                row("Settings", 212, () -> open(Page.SETTINGS));
+                row("Main menu", 163, () -> open(Page.HOME));
+                row("Exit", 114, Gdx.app::exit);
             }
-        });
+            case LEVELS -> levelButtons();
+            case SETTINGS -> settings.buttons();
+            case CLEARED, VICTORY, LOST -> {
+                LevelCatalog.Level next = game.session.level.next();
+                if (page == Page.CLEARED && next != null) {
+                    row("Next   /   " + next.name(), 218, () -> game.levels.open(next));
+                }
+                row("Replay", 169, game.session::restart);
+                row("Main menu", 120, () -> open(Page.HOME));
+            }
+        }
+        if (selected >= buttons.size()) selected = 0;
+        if (buttons.get(selected).action == null) move(1);
     }
 
-    /** Validates the map before changing screens and releasing menu resources. */
-    private void openLevel(FileHandle file) {
-        if (game.getScreen() != this) return;
-        LevelMap level;
-        try (var reader = file.reader("UTF-8")) {
-            level = LevelMap.read(reader);
-        } catch (IOException | RuntimeException exception) {
-            showError(exception);
+    /** Builds a bounded list so every file remains accessible on small windows. */
+    private void levelButtons() {
+        for (int i = first; i < Math.min(first + 5, maps.size()); i++) {
+            LevelCatalog.Level level = maps.get(i);
+            button(level.name(), 248, 395 - (i - first) * 46, 464, 39, () -> game.levels.open(level));
+        }
+        button("Previous", 248, 160, 146, 36, first == 0 ? null : () -> turn(-1));
+        button("Back", 407, 160, 146, 36, this::back);
+        button("More", 566, 160, 146, 36, first + 5 >= maps.size() ? null : () -> turn(1));
+        button("Random level", 248, 110, 225, 40, game.levels::generateLevel);
+        button("Open .properties", 487, 110, 225, 40, game.levels::chooseMap);
+    }
+
+    /** Moves by five entries with either the wheel or page controls. */
+    private void turn(int direction) {
+        int start = first + 5 * direction;
+        if (start < 0 || start >= maps.size()) return;
+        first = start;
+        selected = 0;
+        rebuild();
+    }
+
+    /** Adds a centered action in a pause or result panel. */
+    private void row(String label, int y, Runnable action) {
+        button(label, 302, y, 356, 41, action);
+    }
+
+    /** Adds a button with a null callback representing a disabled choice. */
+    void button(String text, float x, float y, float width, float height, Runnable action) {
+        buttons.add(new Button(text, x, y, width, height, action));
+    }
+
+    /** Returns to the frozen world without creating a new session. */
+    private void resumeGame() {
+        game.setScreen(game.session);
+    }
+
+    /** Cancels key capture, returns to the previous menu or resumes play. */
+    void back() {
+        if (settings.cancel()) {
+            message = "";
+            rebuild();
             return;
         }
-        game.setScreen(new GameScreen(game, level, file.nameWithoutExtension()));
-        dispose();
-    }
-
-    /** Logs a loading failure and displays it if the menu is still active. */
-    private void showError(Exception exception) {
-        Gdx.app.error("Last Signal", "Could not open level", exception);
-        if (game.getScreen() == this) status.setText(exception.getMessage());
-    }
-
-    /** Finds the course directory for the current working directory. */
-    private static FileHandle courseFolder() {
-        FileHandle folder = Gdx.files.internal("assets/worlds");
-        return folder.isDirectory() ? folder : Gdx.files.internal("worlds");
-    }
-
-    /** Lists maps alphabetically, omitting the separately listed demo. */
-    private void addFiles(Table table, FileHandle[] files, String skip) {
-        Arrays.sort(files, Comparator.comparing(FileHandle::name));
-        for (FileHandle file : files) {
-            if (!file.name().equals(skip)) button(table, file.nameWithoutExtension(), () -> openLevel(file));
+        switch (page) {
+            case PAUSED -> resumeGame();
+            case LEVELS, SETTINGS -> open(parent);
+            case CLEARED, LOST, VICTORY -> open(Page.HOME);
+            case HOME -> { }
         }
     }
 
-    /** Advances and draws the menu stage. */
-    @Override
-    public void render(float delta) {
-        ScreenUtils.clear(0.12f, 0.12f, 0.18f, 1f);
-
-        stage.act(Math.min(Gdx.graphics.getDeltaTime(), 1f / 30f));
-        stage.draw();
+    /** Shows a non-blocking file or controls warning. */
+    void notice(String text) {
+        message = text;
     }
 
-    /** Centers the menu viewport after a resize. */
-    @Override
-    public void resize(int width, int height) {
-        stage.getViewport().update(width, height, true);
-    }
-
-    /** Connects stage input and starts the menu track. */
+    /** Uses one calm track across all menu pages. */
     @Override
     public void show() {
-        audio.play();
-        Gdx.input.setInputProcessor(stage);
-        stage.getViewport().update(Gdx.graphics.getWidth(), Gdx.graphics.getHeight(), true);
+        Gdx.input.setInputProcessor(input);
+        game.audio.select(false);
     }
 
-    /** Stops menu playback and releases input focus. */
+    /** Disconnects callbacks before handing input to a level. */
     @Override
     public void hide() {
-        audio.stop();
         Gdx.input.setInputProcessor(null);
     }
 
-    /** Disposes menu resources while retaining the shared batch. */
+    /** Keeps the layout centered when the backend resizes the window. */
     @Override
-    public void dispose() {
-        assets.dispose();
-        stage.dispose();
+    public void resize(int width, int height) {
+        ui.resize(width, height);
+    }
+
+    /** Draws a title scene or the last game frame, then the active page. */
+    @Override
+    public void render(float delta) {
+        boolean overlay = page != Page.HOME && (page != Page.LEVELS && page != Page.SETTINGS || parent == Page.PAUSED);
+        if (overlay) game.session.draw(game.session.world.finished() ? delta : 0);
+        else Skyline.draw(ui, 0, true);
+        float left = ui.width() / 2 - 480;
+        float bottom = ui.height() / 2 - 270;
+        ui.begin();
+        if (page == Page.HOME) {
+            Skyline.hero(ui, left + 480, bottom);
+            ui.box(0, 0, left + 455, ui.height(), INK, 0.66f);
+            ui.label("B R O A D C A S T    /    0 1", left + 87, bottom + 470, 370, 11, MINT, Align.left);
+            ui.label("LAST", left + 81, bottom + 426, 345, 47, ICE, Align.left);
+            ui.label("SIGNAL", left + 81, bottom + 367, 345, 47, GOLD, Align.left);
+            ui.label("Arrows to navigate    /    Enter to select", left + 84, bottom + 50, 355, 10, MUTED, Align.left);
+        } else {
+            ui.box(0, 0, ui.width(), ui.height(), INK, 0.56f);
+            drawPage(left, bottom);
+        }
+        for (int i = 0; i < buttons.size(); i++) drawButton(buttons.get(i), i == selected, left, bottom);
+        if (!message.isEmpty()) {
+            ui.box(left + 64, bottom + 4, 832, 32, INK);
+            ui.center(message, left + 70, bottom + 20, 820, 12, GOLD);
+        }
+        ui.end();
+    }
+
+    /** Draws the page title and supporting information behind the controls. */
+    private void drawPage(float x, float y) {
+        if (page == Page.SETTINGS) {
+            settings.draw(x, y);
+            return;
+        }
+        boolean list = page == Page.LEVELS;
+        float edge = list ? 214 : 252;
+        ui.box(x + edge, y + 52, 960 - edge * 2, 438, PANEL, 0.98f);
+        ui.box(x + edge, y + 487, 960 - edge * 2, 3, page == Page.LOST ? RED : MINT);
+        if (list) {
+            ui.center("Select level", x, y + 448, 960, 27, ICE);
+            ui.center("Page " + (first / 5 + 1) + " / " + ((maps.size() + 4) / 5), x, y + 76, 960, 11, MUTED);
+            return;
+        }
+        GameScreen run = game.session;
+        GameWorld world = run.world;
+        boolean victory = page == Page.VICTORY;
+        String title = switch (page) {
+            case PAUSED -> "Paused";
+            case LOST -> "Game over";
+            case VICTORY -> "Victory!";
+            default -> "Level complete";
+        };
+        ui.center(title, x, y + 439, 960, 31, page == Page.LOST ? RED : victory ? GOLD : ICE);
+        ui.center(victory ? "City broadcast restored" : run.level.name(), x + 275, y + 396, 410, 13, MINT);
+        if (page != Page.PAUSED) {
+            ui.center("Time  " + Hud.clock(world.seconds()) + "       Score  " + world.score(), x, y + 342, 960, 17, ICE);
+            ui.center("Keys  " + world.keysCollected() + "/" + run.map.count(LevelMap.KEY)
+                    + "       Fragments  " + world.fragments() + "/" + run.map.count(LevelMap.FRAGMENT),
+                    x, y + 303, 960, 14, GOLD);
+            if (victory) {
+                ui.batch.draw(ui.assets.technicianFrame(PlayerAnimator.Pose.REPAIR, 0), x + 439, y + 200, 82, 80);
+            }
+        }
+        ui.center(game.settings.hint(Control.RETRY) + "  Restart       Esc  "
+                + (page == Page.PAUSED ? "Continue" : "Main menu"), x, y + 76, 960, 11, MUTED);
+    }
+
+    /** Uses one highlight for keyboard focus and pointer hover. */
+    private void drawButton(Button b, boolean active, float left, float bottom) {
+        float x = left + b.x;
+        float y = bottom + b.y;
+        ui.box(x, y - b.height / 2, b.width, b.height, active ? MINT : ROW, b.action == null ? 0.55f : 1);
+        boolean home = page == Page.HOME;
+        float size = b.height < 32 ? 10.5f : b.height < 40 ? 12 : 14;
+        ui.label(b.caption, x + (home ? 24 : 5), y, b.width - (home ? 64 : 10), size,
+                b.action == null ? MUTED : active ? INK : ICE, home ? Align.left : Align.center);
+        if (home && active) ui.center(">", x + b.width - 43, y, 32, 16, INK);
+    }
+
+    /** Skips disabled controls and wraps at the ends. */
+    private void move(int step) {
+        do {
+            selected = Math.floorMod(selected + step, buttons.size());
+        } while (buttons.get(selected).action == null);
+    }
+
+    /** Finds the first enabled button under the pointer. */
+    private boolean hover(int x, int y) {
+        Vector2 p = ui.pointer(x, y).sub(ui.width() / 2 - 480, ui.height() / 2 - 270);
+        for (int i = 0; i < buttons.size(); i++) {
+            Button b = buttons.get(i);
+            if (b.action != null && p.x >= b.x && p.x < b.x + b.width && Math.abs(p.y - b.y) <= b.height / 2) {
+                selected = i;
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** Handles menu gestures separately from the player's input queue. */
+    private final class MenuInput extends InputAdapter {
+        /** Routes capture before all shortcuts so menu keys can also be rebound. */
+        @Override
+        public boolean keyDown(int key) {
+            if (settings.capture(key)) return true;
+            boolean result = page == Page.CLEARED || page == Page.VICTORY || page == Page.LOST;
+            Control action = game.settings.action(key);
+            if (key == Keys.ESCAPE || page == Page.PAUSED && action == Control.PAUSE) back();
+            else if ((result || page == Page.PAUSED) && action == Control.RETRY) game.session.restart();
+            else if (key == Keys.UP || key == Keys.LEFT) move(-1);
+            else if (key == Keys.DOWN || key == Keys.RIGHT || key == Keys.TAB) move(1);
+            else if (key == Keys.ENTER || key == Keys.SPACE) buttons.get(selected).action.run();
+            else return false;
+            return true;
+        }
+
+        /** Synchronizes pointer and keyboard focus. */
+        @Override
+        public boolean mouseMoved(int x, int y) {
+            return hover(x, y);
+        }
+
+        /** Activates a clicked control or cancels an outstanding capture. */
+        @Override
+        public boolean touchDown(int x, int y, int pointer, int button) {
+            if (button != Input.Buttons.LEFT) return false;
+            if (settings.cancel()) {
+                message = "";
+                rebuild();
+            }
+            if (!hover(x, y)) return false;
+            buttons.get(selected).action.run();
+            return true;
+        }
+
+        /** Pages through saved maps without moving the suspended camera. */
+        @Override
+        public boolean scrolled(float horizontal, float vertical) {
+            if (page != Page.LEVELS) return false;
+            turn((int) Math.signum(vertical));
+            return true;
+        }
     }
 }

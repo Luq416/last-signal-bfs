@@ -50,4 +50,22 @@ tasks.register('dist', Jar) {
     with jar
 }
 
+// Opt-in graphics checks use their own settings and never open the user's saved runs.
+sourceSets {
+    preview {
+        java.srcDirs = ['checks']
+        compileClasspath += sourceSets.main.runtimeClasspath
+        runtimeClasspath += sourceSets.main.runtimeClasspath
+    }
+}
+
+tasks.register('flowCheck', JavaExec) {
+    group = 'verification'
+    description = 'Capture the production screens, including a brief fullscreen switch.'
+    classpath = sourceSets.preview.runtimeClasspath
+    mainClass = 'de.tum.cit.fop.platformer.FlowCheck'
+    workingDir = rootProject.file('build/flow-check/run')
+    doFirst { workingDir.mkdirs() }
+}
+
 eclipse.project.name = appName + "-desktop"

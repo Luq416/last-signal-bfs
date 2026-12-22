@@ -1,98 +1,105 @@
 package de.tum.cit.fop.platformer;
 
-import com.badlogic.gdx.graphics.Color;
-import com.badlogic.gdx.graphics.Texture;
-import com.badlogic.gdx.graphics.g2d.BitmapFont;
-import com.badlogic.gdx.graphics.g2d.SpriteBatch;
 import com.badlogic.gdx.utils.Align;
-import com.badlogic.gdx.utils.viewport.FitViewport;
+import java.util.List;
+import static de.tum.cit.fop.platformer.Control.*;
+import static de.tum.cit.fop.platformer.UiCanvas.*;
 
-/** Keeps inventory, cooldown and score readable independently of the shaking world camera. */
+/** Keeps objectives, inventory and live bindings independent of world zoom. */
 final class Hud {
-    private final FitViewport hudView = new FitViewport(960, 540);
-    private final SpriteBatch batch;
-    private final BitmapFont font;
-    private final Texture pixel;
-    private final GameAssets assets;
-    private final String name;
+    private final UiCanvas ui;
+    private final GameSettings keys;
+    private final List<LevelMap.Tile> targets;
+    private final int fragments;
 
-    /** Borrows the shared text resources for a named level. */
-    Hud(PlatformerGame game, GameAssets assets, String name) {
-        batch = game.getSpriteBatch();
-        font = game.getSkin().getFont("font");
-        pixel = game.getSkin().get("white", Texture.class);
-        this.assets = assets;
-        this.name = name;
+    /** Stores only markers that can become navigation targets. */
+    Hud(PlatformerGame game, LevelMap map) {
+        ui = game.ui;
+        keys = game.settings;
+        targets = map.tiles().stream().filter(t -> t.id() == LevelMap.KEY || t.id() == LevelMap.EXIT).toList();
+        fragments = map.count(LevelMap.FRAGMENT);
     }
 
-    /** Keeps labels fixed on screen when the window changes size. */
-    void resize(int width, int height) {
-        hudView.update(width, height, true);
+    /** Displays the elapsed simulation time, excluding menus. */
+    static String clock(int seconds) {
+        return seconds / 60 + ":" + (seconds % 60 < 10 ? "0" : "") + seconds % 60;
     }
 
-    /** Renders the status and the instruction for the current game state. */
+    /** Rounds a positive countdown up to the next tenth. */
+    private static String countdown(int steps) {
+        int tenths = (steps * 10 + PlatformMotion.HZ - 1) / PlatformMotion.HZ;
+        return tenths / 10 + "." + tenths % 10 + "s";
+    }
+
+    /** Draws the upper instrument strip, item status and lower control strip. */
     void draw(GameWorld world) {
-        hudView.apply();
-        batch.setProjectionMatrix(hudView.getCamera().combined);
-        batch.begin();
-        panel(0, 488, 960, 52);
-        icon(Sprite.HEART, 16, 498);
-        font.draw(batch, world.lives() + " / " + GameWorld.MAX_LIVES, 54, 523);
-        icon(world.exitOpen() ? Sprite.FLAG : Sprite.LOCK, 137, 498);
-        font.draw(batch, world.exitOpen() ? "Open" : "Locked", 176, 523);
-        icon(Sprite.FRAGMENT, 280, 498);
-        font.draw(batch, "x " + world.fragments(), 313, 523);
-        font.draw(batch, "Time " + world.seconds() + "s", 408, 523);
-        font.draw(batch, "Score " + world.score(), 577, 523);
-        int cooldown = world.player().cooldown();
-        font.draw(batch, cooldown == 0 ? "Dash ready" : "Recharging", 767, 527);
-        batch.setColor(0.35f, 0.94f, 0.90f, 1);
-        batch.draw(pixel, 768, 496, 158 * (1f - (float) cooldown / Player.DASH_COOLDOWN), 4);
-        batch.setColor(Color.WHITE);
-        if (world.running()) drawControls(world);
-        else drawResult(world);
-        batch.end();
-    }
-
-    /** Shows active powers and gives the locked-door hint priority over other tips. */
-    private void drawControls(GameWorld world) {
-        font.draw(batch, "Space jump    Shift dash    R retry    Esc menu", 18, 477);
-        font.draw(batch, name, 588, 477, 0, name.length(), 352, Align.right, false, "...");
+        ui.begin();
+        float w = ui.width();
+        float top = ui.height();
+        float x = w / 2 - 480;
+        float y = top - 26;
+        ui.box(0, top - 52, w, 52, INK, 0.94f);
+        ui.icon(Sprite.HEART, x + 17, y - 16, 32);
+        ui.center(world.lives() + "/" + GameWorld.MAX_LIVES, x + 50, y, 52, 14, ICE);
+        ui.icon(world.exitOpen() ? Sprite.FLAG : Sprite.LOCK, x + 119, y - 16, 32);
+        ui.center(world.hasKey() ? "Key held" : world.exitOpen() ? "Open" : "Locked", x + 153, y, 98, 13, ICE);
+        ui.icon(Sprite.FRAGMENT, x + 266, y - 17, 34);
+        ui.center(world.fragments() + "/" + fragments, x + 297, y, 66, 14, ICE);
+        ui.center(clock(world.seconds()), x + 371, y, 90, 15, ICE);
+        ui.center("Score  " + world.score(), x + 471, y, 160, 14, GOLD);
+        int cd = world.player().cooldown();
+        ui.center(cd == 0 ? "Dash ready" : "Dash  " + countdown(cd), x + 648, y + 3, 134, 13, ICE);
+        ui.box(x + 650, y - 13, 130, 4, ROW);
+        ui.box(x + 650, y - 13, 130 * (1f - (float) cd / Player.DASH_COOLDOWN), 4, MINT);
+        arrow(world, x + 830, y);
+        ui.center(world.exitOpen() ? "EXIT" : "KEY", x + 850, y, 86, 14, MINT);
         if (world.speedSteps() > 0) {
-            icon(Sprite.SPEED, 15, 411);
-            int seconds = (world.speedSteps() + PlatformMotion.HZ - 1) / PlatformMotion.HZ;
-            font.draw(batch, "Speed " + seconds + "s", 55, 436);
+            ui.box(14, top - 101, 154, 38, INK, 0.9f);
+            ui.icon(Sprite.SPEED, 20, top - 98, 32);
+            ui.center("Speed " + countdown(world.speedSteps()), 53, top - 82, 110, 12, ICE);
         }
         if (world.shielded()) {
-            icon(Sprite.SHIELD, 184, 411);
-            font.draw(batch, "Shield", 222, 436);
+            float left = world.speedSteps() > 0 ? 178 : 14;
+            ui.box(left, top - 101, 140, 38, INK, 0.9f);
+            ui.icon(Sprite.SHIELD, left + 6, top - 98, 32);
+            ui.center("Shield x1", left + 36, top - 82, 98, 12, ICE);
         }
         if (world.needsKeyHint()) {
-            panel(377, 360, 206, 56);
-            icon(Sprite.KEY, 388, 372);
-            batch.setColor(1, 0.84f, 0.26f, 1);
-            KeyPrompt.draw(batch, pixel, 434, 373);
-            batch.setColor(Color.WHITE);
+            ui.box(x + 377, top - 130, 206, 56, INK);
+            ui.icon(Sprite.KEY, x + 388, top - 118, 32);
+            ui.batch.setColor(GOLD);
+            KeyPrompt.draw(ui.batch, ui.pixel, (int) x + 434, (int) top - 117);
+            ui.batch.setColor(com.badlogic.gdx.graphics.Color.WHITE);
         }
+        ui.box(0, 0, w, 37, INK, 0.92f);
+        String hints = keys.hint(LEFT) + "/" + keys.hint(RIGHT) + " move     " + keys.hint(JUMP)
+                + " jump     " + keys.hint(DROP) + " drop     " + keys.hint(DASH) + " dash     "
+                + keys.hint(RETRY) + " retry     " + keys.hint(ZOOM_IN) + "/" + keys.hint(ZOOM_OUT)
+                + " zoom     " + keys.hint(PAUSE) + " pause";
+        ui.label(hints, 8, 19, w - 16, Math.min(12f, (w - 20) / hints.length()), MUTED, Align.center);
+        ui.end();
     }
 
-    /** Shows the frozen run score and replay shortcuts. */
-    private void drawResult(GameWorld world) {
-        panel(240, 304, 480, 98);
-        String title = world.finished() ? "Signal restored!" : "Signal lost";
-        font.draw(batch, title + "    Score " + world.score(), 240, 380, 480, Align.center, false);
-        font.draw(batch, "R replay     Esc menu", 240, 344, 480, Align.center, false);
-    }
-
-    /** Draws a dark backing without tinting subsequent text or icons. */
-    private void panel(int x, int y, int width, int height) {
-        batch.setColor(0.04f, 0.09f, 0.16f, 0.94f);
-        batch.draw(pixel, x, y, width, height);
-        batch.setColor(Color.WHITE);
-    }
-
-    /** Reuses the same item frame in the HUD and on the level. */
-    private void icon(Sprite sprite, int x, int y) {
-        batch.draw(assets.frame(sprite, false), x, y, 32, 32);
+    /** Chooses the nearest eligible key or flag and rotates the pointer toward its center. */
+    private void arrow(GameWorld world, float x, float y) {
+        Player player = world.player();
+        double distance = Double.POSITIVE_INFINITY;
+        double angle = 0;
+        for (LevelMap.Tile tile : targets) {
+            if (tile.id() != (world.exitOpen() ? LevelMap.EXIT : LevelMap.KEY)) continue;
+            double dx = tile.cell().x() + 0.5 - player.x() - player.width / 2;
+            double dy = tile.cell().y() + 0.5 - player.y() - player.height / 2;
+            if (dx * dx + dy * dy < distance) {
+                distance = dx * dx + dy * dy;
+                angle = Math.atan2(dy, dx);
+            }
+        }
+        float dx = (float) Math.cos(angle);
+        float dy = (float) Math.sin(angle);
+        ui.line(x - dx * 13, y - dy * 13, x + dx * 12, y + dy * 12, 4, MINT);
+        for (int sign = -1; sign <= 1; sign += 2) {
+            ui.line(x + dx * 12, y + dy * 12, x + dx * 2 - sign * dy * 10,
+                    y + dy * 2 + sign * dx * 10, 4, MINT);
+        }
     }
 }

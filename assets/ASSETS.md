@@ -40,6 +40,8 @@ assets/
 
 ---
 
+The title and play backgrounds are drawn with libGDX using the shared white texture. The gameplay and calmer menu MP3 streams are shared across levels. Pausing switches tracks without discarding the playback position.
+
 ## 2. Tilemap Coordinates (`tilemap_packed.png`)
 
 - **Tile Size:** `18 × 18` pixels
@@ -100,6 +102,6 @@ The [source PNG](platformer/technician/technician.png) was generated with the bu
 | 3 | `run` 4–7 | Second half of the cycle. All eight loop at 80 ms per frame at normal speed and 1.5 times faster during a speed boost. |
 | 4 | `rise`, `fall`, `dash`, `land` | Use vertical velocity for the air poses, the dash timer for the burst and a short grounded transition for landing. |
 
-`GameAssets` loads and validates the named sequences once per game screen and disposes the atlas with the level. Each untrimmed region is 288 × 280 pixels with the foot anchor at (144, 4) measured from its lower left. `WorldRenderer` draws every pose at `0.9f / 270f` tiles per pixel. The source faces right. A negative drawing width mirrors it around the foot anchor when facing left, leaving the shared regions untouched.
+`GameAssets` loads and validates the named sequences once at startup and disposes the atlas on shutdown. Each untrimmed region is 288 × 280 pixels with the foot anchor at (144, 4) measured from its lower left. `WorldRenderer` draws every pose at `0.9f / 270f` tiles per pixel. The source faces right. A negative drawing width mirrors it around the foot anchor when facing left, leaving the shared regions untouched.
 
 The [animation preview](../docs/technician.gif) and [level replay](../docs/technician-level.gif) were rendered using a temporary libGDX preview. The level replay uses the existing mechanics map, physics and HUD. The landing at the exit is a visual transition after the score freezes.

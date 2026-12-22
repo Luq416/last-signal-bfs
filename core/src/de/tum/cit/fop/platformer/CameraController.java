@@ -1,42 +1,55 @@
 package de.tum.cit.fop.platformer;
 
+import com.badlogic.gdx.graphics.OrthographicCamera;
 import com.badlogic.gdx.graphics.g2d.SpriteBatch;
-import com.badlogic.gdx.utils.viewport.FitViewport;
+import com.badlogic.gdx.math.MathUtils;
+import com.badlogic.gdx.utils.viewport.ExtendViewport;
 
-/** Tracks the interpolated courier within the map's original camera limits. */
+/** Fills the window and prioritizes the technician's safe area over the map edges. */
 final class CameraController {
-    private final FitViewport worldView = new FitViewport(16, 9);
+    private final OrthographicCamera camera = new OrthographicCamera();
+    private final ExtendViewport view = new ExtendViewport(16, 9, camera);
     private final LevelMap level;
 
-    /** Uses map extents without adding collision tiles. */
+    /** Stores physical map extents without adding collision tiles. */
     CameraController(LevelMap level) {
         this.level = level;
     }
 
-    /** Applies the fixed-aspect world view and centers it on the player where possible. */
+    /** Scales the visible area without distorting square tiles. */
+    void zoom(float amount) {
+        camera.zoom = MathUtils.clamp(camera.zoom * (float) Math.pow(1.13, amount), 0.55f, 2.5f);
+        camera.update();
+    }
+
+    /** Recomputes both axes from the interpolated position before every draw. */
     void apply(SpriteBatch batch, Player player, double alpha, float shakeX, float shakeY) {
-        float x = follow(player.renderX(alpha) + player.width / 2, worldView.getWorldWidth(), level.width());
-        float y = follow(player.renderY(alpha) + player.height / 2, worldView.getWorldHeight(), level.height() + 3);
-        worldView.getCamera().position.set(x + shakeX, y + shakeY, 0);
-        worldView.apply();
-        batch.setProjectionMatrix(worldView.getCamera().combined);
+        double x = player.renderX(alpha) + player.width / 2;
+        double y = player.renderY(alpha) + player.height / 2;
+        camera.position.set(follow(x, view.getWorldWidth() * camera.zoom, level.width(), shakeX),
+                follow(y, view.getWorldHeight() * camera.zoom, level.height(), shakeY), 0);
+        view.apply();
+        batch.setProjectionMatrix(camera.combined);
     }
 
-    /** Includes cells crossing either horizontal edge of the view. */
+    /** Keeps the entire one-tile pose in the inner 80 percent, even during shake. */
+    static float follow(double position, float span, int extent, float shake) {
+        float half = span * 0.5f;
+        float center = (float) position;
+        float ideal = extent < span ? MathUtils.clamp(extent / 2f + shake, extent - half, half)
+                : MathUtils.clamp(center + shake, half, extent - half);
+        float margin = Math.max(0, span * 0.4f - 0.5f);
+        return MathUtils.clamp(ideal, center - margin, center + margin);
+    }
+
+    /** Includes partially visible columns at the current zoom. */
     boolean visible(int column) {
-        float center = worldView.getCamera().position.x;
-        float half = worldView.getWorldWidth() / 2;
-        return column >= center - half - 1 && column <= center + half;
+        float half = view.getWorldWidth() * camera.zoom / 2;
+        return column >= camera.position.x - half - 1 && column <= camera.position.x + half;
     }
 
-    /** Clamps a camera axis, keeping short levels anchored at the origin. */
-    private static float follow(double position, float viewport, int extent) {
-        float half = viewport / 2;
-        return (float) Math.max(half, Math.min(Math.max(half, extent - half), position));
-    }
-
-    /** Recalculates letterboxing after a window resize. */
+    /** Updates the aspect ratio without a letterbox. */
     void resize(int width, int height) {
-        worldView.update(width, height);
+        if (width > 0 && height > 0) view.update(width, height);
     }
 }
