@@ -1,29 +1,51 @@
 package de.tum.cit.fop.platformer;
 
-/** Converts player intent into ordinary jumps, buffered jumps and ledge grace. */
+/** Handles jumps, ledge grace and short, collision-limited bursts of horizontal speed. */
 final class Player extends Actor {
+    static final int DASH_COOLDOWN = PlatformMotion.HZ;
+    private static final int DASH_DURATION = (int) Math.round(0.15 / PlatformMotion.STEP);
+    private static final double DASH_FACTOR = 3;
+    private static final double SPEED_FACTOR = 1.5;
     private static final int JUMP_BUFFER_STEPS = (int) Math.round(0.10 / PlatformMotion.STEP);
     private static final int COYOTE_STEPS = (int) Math.round(0.08 / PlatformMotion.STEP);
     private int direction;
     private int jumpBuffer;
     private int coyoteSteps;
     private boolean dropPending;
+    private int dashDirection;
+    private int dashRemaining;
+    private int cooldown;
 
     /** Creates a right-facing courier with no buffered input. */
     Player(LevelMap level, LevelMap.Cell cell) {
         super(level, cell, Sprite.PLAYER_IDLE, Sprite.PLAYER_STRIDE);
     }
 
-    /** Preserves one-shot input across frames without a physics step. */
-    void input(int direction, boolean jump, boolean drop) {
+    /** Locks the direction at takeoff and ignores new requests during cooldown. */
+    void input(int direction, boolean jump, boolean drop, boolean dash, GameEvents events) {
         this.direction = direction;
         if (jump) jumpBuffer = JUMP_BUFFER_STEPS;
         dropPending |= drop;
+        if (dash && cooldown == 0) {
+            dashDirection = direction == 0 ? facing() : direction;
+            dashRemaining = DASH_DURATION;
+            cooldown = DASH_COOLDOWN;
+            events.emit(GameEvent.DASHED);
+        }
     }
 
-    /** Consumes jump and drop requests once and advances the grace periods. */
-    @Override
-    void update(LevelMap level, GameEvents events) {
+    /** Returns the number of fixed steps until another dash is available. */
+    int cooldown() {
+        return cooldown;
+    }
+
+    /** Reports whether the burst is still propelling the courier. */
+    boolean dashing() {
+        return dashRemaining > 0;
+    }
+
+    /** Applies the burst or running multiplier without changing jump or gravity rules. */
+    void update(LevelMap level, GameEvents events, boolean boosted) {
         boolean wasGrounded = body.grounded;
         boolean jump = jumpBuffer > 0 && (wasGrounded || coyoteSteps > 0);
         if (jump) {
@@ -33,8 +55,12 @@ final class Player extends Actor {
         } else if (jumpBuffer > 0) {
             jumpBuffer--;
         }
-        boolean moved = move(level, direction, dropPending && !jump);
-        animate(moved ? direction : 0);
+        int heading = dashing() ? dashDirection : direction;
+        double factor = dashing() ? DASH_FACTOR : boosted ? SPEED_FACTOR : 1;
+        boolean moved = move(level, heading * factor, dropPending && !jump);
+        animate(moved ? heading : 0);
+        if (dashing()) dashRemaining = body.blocked ? 0 : dashRemaining - 1;
+        if (cooldown > 0) cooldown--;
 
         // Only walking off an edge grants a late jump.
         if (jump || dropPending || body.grounded) coyoteSteps = 0;

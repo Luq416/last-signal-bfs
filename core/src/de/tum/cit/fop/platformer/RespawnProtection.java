@@ -12,7 +12,7 @@ final class RespawnProtection {
         if (event == GameEvent.RESTARTED) remaining = 0;
     }
 
-    /** Reports whether spikes and enemies are harmless this step. */
+    /** Reports whether obstacle and enemy hits are harmless this step. */
     boolean active() {
         return remaining > 0;
     }
@@ -22,7 +22,7 @@ final class RespawnProtection {
         if (remaining > 0) remaining--;
     }
 
-    /** Alternates visible and hidden intervals while protected. */
+    /** Alternates bright and dim intervals while protected. */
     boolean visible() {
         return remaining / BLINK_STEPS % 2 == 0;
     }

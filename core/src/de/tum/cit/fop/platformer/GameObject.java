@@ -16,6 +16,9 @@ abstract class GameObject {
         /** Records the pickup of a previously untouched key. */
         void collectKey();
 
+        /** Applies one collectible and reports whether it was consumed. */
+        boolean collect(Pickup.Kind kind);
+
         /** Attempts to finish using the current key state. */
         void tryExit();
 
@@ -50,9 +53,6 @@ abstract class GameObject {
             onPlayerContact(world);
         }
     }
-
-    /** Advances one physics step. Static objects need no update. */
-    void update(LevelMap level, GameEvents events) { }
 
     /** Handles player contact. Passive scenery has no additional effect. */
     void onPlayerContact(Contacts world) { }

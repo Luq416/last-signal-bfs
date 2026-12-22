@@ -21,6 +21,13 @@ final class LevelMap {
     static final int ENEMY = 5;
     static final int KEY = 6;
     static final int PLATFORM = 7;
+    static final int ATTACKER = 8;
+    static final int JUMPER = 9;
+    static final int WIRE = 10;
+    static final int HEART = 11;
+    static final int SPEED = 12;
+    static final int SHIELD = 13;
+    static final int FRAGMENT = 14;
 
     /** Integer map coordinates measured from the lower left. */
     record Cell(int x, int y) { }
@@ -57,7 +64,7 @@ final class LevelMap {
                 int y = Integer.parseInt(parts[1].trim());
                 int id = Integer.parseInt(properties.getProperty(coordinate).trim());
                 if (x < 0 || y < 0) throw new NumberFormatException();
-                if (id < WALL || id > PLATFORM) {
+                if (id < WALL || id > FRAGMENT) {
                     System.getLogger("Last Signal").log(System.Logger.Level.WARNING,
                             "Skipping unknown object " + id + " at " + coordinate);
                     continue;

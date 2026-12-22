@@ -14,10 +14,10 @@ final class CameraController {
     }
 
     /** Applies the fixed-aspect world view and centers it on the player where possible. */
-    void apply(SpriteBatch batch, Player player, double alpha) {
+    void apply(SpriteBatch batch, Player player, double alpha, float shakeX, float shakeY) {
         float x = follow(player.renderX(alpha) + player.width / 2, worldView.getWorldWidth(), level.width());
         float y = follow(player.renderY(alpha) + player.height / 2, worldView.getWorldHeight(), level.height() + 3);
-        worldView.getCamera().position.set(x, y, 0);
+        worldView.getCamera().position.set(x + shakeX, y + shakeY, 0);
         worldView.apply();
         batch.setProjectionMatrix(worldView.getCamera().combined);
     }

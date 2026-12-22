@@ -2,7 +2,8 @@ package de.tum.cit.fop.platformer;
 
 /** One physics step, shared by the player and the map generator's jump checks. */
 final class PlatformMotion {
-    static final double STEP = 1.0 / 120;
+    static final int HZ = 120;
+    static final double STEP = 1.0 / HZ;
     static final double WIDTH = 0.7;
     static final double HEIGHT = 0.9;
     private static final double EPSILON = 0.00001;
@@ -15,7 +16,10 @@ final class PlatformMotion {
     double y;
     double verticalSpeed;
     boolean grounded;
+    boolean blocked;
     private int dropSteps;
+    private int extraSolid = LevelMap.EMPTY;
+    boolean touchedExtraSolid;
 
     /** Sets the bottom-left position and initial floor contact. */
     PlatformMotion(double x, double y, boolean grounded) {
@@ -29,11 +33,17 @@ final class PlatformMotion {
         verticalSpeed = JUMP_SPEED;
     }
 
-    /** Advances one fixed step, resolving horizontal movement before gravity. */
-    void step(LevelMap level, int direction, boolean jump, boolean drop) {
+    /** Adds one session-specific obstacle type to this body only. EMPTY restores ordinary terrain. */
+    void setExtraSolid(int id) {
+        extraSolid = id;
+    }
+
+    /** Uses signed multiples of running speed, resolving horizontal movement before gravity. */
+    void step(LevelMap level, double run, boolean jump, boolean drop) {
+        touchedExtraSolid = false;
         if (jump && grounded) startJump();
         if (drop && grounded && !floorAt(level, cell(y - EPSILON), false)) dropSteps = 24;
-        moveSideways(level, direction * RUN_SPEED * STEP);
+        moveSideways(level, run * RUN_SPEED * STEP);
         verticalSpeed = Math.max(-MAX_FALL_SPEED, verticalSpeed - GRAVITY * STEP);
         double nextY = y + verticalSpeed * STEP;
         grounded = false;
@@ -57,25 +67,37 @@ final class PlatformMotion {
 
     /** Clips movement at solid cells and the invisible left and right limits. */
     private void moveSideways(LevelMap level, double distance) {
+        blocked = false;
         if (distance == 0) return;
         double nextX = x + distance;
         int column = distance > 0 ? cell(nextX + WIDTH - EPSILON) : cell(nextX + EPSILON);
         for (int row = cell(y + EPSILON); row <= cell(y + HEIGHT - EPSILON); row++) {
-            if (level.isSolid(column, row)) {
+            if (solid(level, column, row)) {
                 nextX = distance > 0 ? column - WIDTH : column + 1;
                 break;
             }
         }
-        x = Math.max(0, Math.min(level.width() - WIDTH, nextX));
+        double clipped = Math.max(0, Math.min(level.width() - WIDTH, nextX));
+        blocked = clipped != x + distance;
+        x = clipped;
     }
 
     /** Checks the cells under the body, optionally including one-way platforms. */
     private boolean floorAt(LevelMap level, int row, boolean includePlatforms) {
         for (int column = cell(x + EPSILON); column <= cell(x + WIDTH - EPSILON); column++) {
-            if (level.isSolid(column, row)
+            if (solid(level, column, row)
                     || (includePlatforms && level.idAt(column, row) == LevelMap.PLATFORM)) return true;
         }
         return false;
+    }
+
+    /** Records contact even when clipping leaves the two hitboxes exactly edge to edge. */
+    private boolean solid(LevelMap level, int column, int row) {
+        if (extraSolid != LevelMap.EMPTY && level.idAt(column, row) == extraSolid) {
+            touchedExtraSolid = true;
+            return true;
+        }
+        return level.isSolid(column, row);
     }
 
     /** Tests overlap with an entire map cell. */

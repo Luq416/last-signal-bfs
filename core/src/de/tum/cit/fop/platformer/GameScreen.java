@@ -19,8 +19,8 @@ public final class GameScreen extends ScreenAdapter {
         audio = new AudioManager(assets, events);
         assets.loadSprites();
         world = new GameWorld(level, events);
-        renderer = new WorldRenderer(game.getSpriteBatch(), assets, level);
-        hud = new Hud(game, name);
+        renderer = new WorldRenderer(game, assets, level, events);
+        hud = new Hud(game, assets, name);
     }
 
     /** Starts gameplay music. */
@@ -46,7 +46,7 @@ public final class GameScreen extends ScreenAdapter {
         if (input.restartRequested()) world.restart();
         input.poll();
         double alpha = world.advance(delta, input);
-        renderer.draw(world, alpha);
+        renderer.draw(world, alpha, delta);
         hud.draw(world);
     }
 

@@ -1,14 +1,18 @@
 package de.tum.cit.fop.platformer;
 
-/** Default patrol for map ID 5, walking at half the courier speed. */
-final class Enemy extends Actor {
-    private int direction = 1;
-    private boolean walkingTick;
+/** Shares contact damage and terrain probes between the three enemy behaviours. */
+abstract class Enemy extends Actor {
+    /** The current action, also used to draw the detection marker. */
+    enum State { IDLE, PATROLLING, CHASING, BLOCKED, JUMPING }
+    State state = State.IDLE;
 
-    /** Starts the patrol at the original map position. */
-    Enemy(LevelMap level, LevelMap.Cell cell) {
-        super(level, cell, Sprite.ENEMY_IDLE, Sprite.ENEMY_STRIDE);
+    /** Assigns the two animation frames for the concrete enemy type. */
+    Enemy(LevelMap level, LevelMap.Cell cell, Sprite idle, Sprite stride) {
+        super(level, cell, idle, stride);
     }
+
+    /** Chooses and performs one action using the player's current physics position. */
+    abstract void update(LevelMap level, Player player);
 
     /** Requests damage on body contact. */
     @Override
@@ -16,27 +20,19 @@ final class Enemy extends Actor {
         world.hit();
     }
 
-    /** Reverses only if there is a safe tile in the other direction. */
-    @Override
-    void update(LevelMap level, GameEvents events) {
-        boolean blocked = blockedAhead(level, direction);
-        if (blocked && body.grounded && !blockedAhead(level, -direction)) {
-            direction = -direction;
-            blocked = false;
-        }
-        int heading = blocked ? 0 : direction;
-        walkingTick = !walkingTick;
-        move(level, walkingTick ? heading : 0, false);
-        animate(heading);
-    }
-
     /** Tests the wall and support just beyond the next edge. */
-    private boolean blockedAhead(LevelMap level, int heading) {
+    final boolean blockedAhead(LevelMap level, int heading) {
         // Probe just beyond either edge of a single tile when standing at its center.
         double center = body.x + PlatformMotion.WIDTH / 2;
         int column = (int) Math.floor(center + heading * 0.51);
         int row = (int) Math.floor(body.y);
-        return level.isSolid(column, row) || (!level.isSolid(column, row - 1)
+        return column < 0 || column >= level.width() || obstacle(level, column, row)
+                || (!level.isSolid(column, row - 1)
                 && level.idAt(column, row - 1) != LevelMap.PLATFORM);
+    }
+
+    /** Treats walls and visible borders as impassable terrain. */
+    boolean obstacle(LevelMap level, int column, int row) {
+        return level.isSolid(column, row);
     }
 }

@@ -8,6 +8,7 @@ final class InputController implements GameWorld.Controls {
     private int direction;
     private boolean jumpPending;
     private boolean dropPending;
+    private boolean dashPending;
 
     /** Reads the menu shortcut before handling any gameplay commands. */
     boolean menuRequested() {
@@ -19,6 +20,7 @@ final class InputController implements GameWorld.Controls {
         if (!Gdx.input.isKeyJustPressed(Keys.R)) return false;
         jumpPending = false;
         dropPending = false;
+        dashPending = false;
         return true;
     }
 
@@ -30,6 +32,7 @@ final class InputController implements GameWorld.Controls {
         jumpPending |= Gdx.input.isKeyJustPressed(Keys.UP) || Gdx.input.isKeyJustPressed(Keys.W)
                 || Gdx.input.isKeyJustPressed(Keys.SPACE);
         dropPending |= Gdx.input.isKeyJustPressed(Keys.DOWN) || Gdx.input.isKeyJustPressed(Keys.S);
+        dashPending |= Gdx.input.isKeyJustPressed(Keys.SHIFT_LEFT) || Gdx.input.isKeyJustPressed(Keys.SHIFT_RIGHT);
     }
 
     /** Returns the direction held across all physics steps of this frame. */
@@ -52,5 +55,13 @@ final class InputController implements GameWorld.Controls {
         boolean drop = dropPending;
         dropPending = false;
         return drop;
+    }
+
+    /** Consumes either Shift key once, even on a frame containing several steps. */
+    @Override
+    public boolean takeDash() {
+        boolean dash = dashPending;
+        dashPending = false;
+        return dash;
     }
 }

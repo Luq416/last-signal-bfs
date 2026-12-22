@@ -58,12 +58,13 @@ Last Signal 是基于 Java 17 和 libGDX 的 2D 平台游戏。停电后，维�
 
 个人独立版对应桌面的 `last-signal-bfs`，IDEA 显示名配置为 `personal`，远程仓库为 `Luq416/last-signal-bfs`。
 
-截至 2026-12-22，阶段 1（只重构，保留玩法）已完成，Gradle 构建和自动回归通过。阶段 2 未开始，等待用户指定下一步。
+截至 2026-12-22，阶段 1（重构）和阶段 2（角色、障碍和道具）已完成，Gradle 构建和自动回归通过。下一步等待用户指定阶段 3，未自动提交 Git。
 
 - **现有实现**　`GameObjectFactory` 负责从地图创建物体及重生时创建角色。`GameObject` 统一检查接触。`GameScreen` 协调输入、画面与切屏，`GameWorld.advance` 累加 delta，按每秒 120 个物理步处理规则。音效和重生闪烁监听本局事件。物理与 BFS 仍可脱离图形界面运行。
-- **自动验证**　`build` 通过 `check` 运行 `:core:gameplayCheck`，检查两张固定地图、掉命与重开、五档帧率和 1,000 个种子。详见 README。另用临时 libGDX 回放核对本次构建与重构前工作区，5 组共 3,700 帧状态、事件序列及 745 个画面采样校验值一致。画面对比不在常规构建内。
-- **待验证**　尚未真人试玩或试听音效，未确认 IDEA 窗口标题刷新。
-- **已知风险**　没有钥匙的地图可以加载，但出口要求已持有钥匙。隐形边界目前只限制左右移动，下方为坠落死亡，顶部没有硬限制。单帧最多累计 0.1 秒，持续低于 10 FPS 时模拟可能变慢。BFS 以落到钥匙平台作为取钥匙的判断，未模拟完整的拾取和敌人、陷阱交互。
+- **阶段 2**　左右 Shift 冲刺，锁门提示“需要钥匙”，无钥匙地图直接开放。锁门碰撞仅由 `GameWorld` 为玩家设置。`5` 仍为巡逻敌人，`8–14` 依次为攻击敌人、跳跃敌人、漏电电线、爱心、加速、护盾、信号碎片。后续新编号从 15 开始。规则、计分和试玩路线见 README。
+- **自动验证**　常规 `:core:gameplayCheck` 覆盖三张固定地图、独立机制、五档帧率和种子 0–999。本次另用构建产物回放种子 0–9999，逐关写出、读回，再用真实玩家的基础移动和地面起跳拿钥匙、到达出口，全部保留三条命。种子 196、231、600 的路线先经出口屋顶再折返，已让回放控制器第一次经过时瞄准锁旁的地面。BFS 生成器未改。
+- **画面与音效**　临时隐藏窗口用 libGDX 回放完整新关，确认残影、盾圈、敌人警示、电线三个阶段、锁门中文提示、受伤红闪与粒子、开门和 5530 分结算。9 个 OGG 文件均能解码，回放关闭音频。尚未真人试玩、试听或确认 IDEA 窗口标题刷新。
+- **已知风险**　隐形边界目前只限制左右移动，下方为坠落死亡，顶部没有硬限制。单帧最多累计 0.1 秒，持续低于 10 FPS 时模拟可能变慢。BFS 以落到钥匙平台作为取钥匙的判断，未模拟完整的拾取和敌人、陷阱交互。
 
 ## 已完成阶段
 
@@ -75,3 +76,19 @@ Last Signal 是基于 Java 17 和 libGDX 的 2D 平台游戏。停电后，维�
 | 2026-12-22 | 个人版命名 | .idea/.name 改为 personal。Git Bash 启动受限，改用 gradlew.bat build --offline --no-daemon --console=plain 构建通过。未确认窗口刷新，未试玩。 |
 | 2026-12-22 | 个人版流程补充 | 仅更新 `AGENTS.md`，明确工作目录核对与逐阶段记录。Git Bash 启动受限，`sh gradlew build` 未启动 Gradle，改用 `gradlew.bat build --offline --no-daemon --console=plain` 构建成功。未试玩。 |
 | 2026-12-22 | 阶段 1 · 重构与回归 | 调整 GameObject、GameObjectFactory、GameWorld、GameScreen、InputController、AudioManager 六个 Java 文件，分步编译通过。新增 GameplayCheck.java 和 RouteCheck.java，更新 core/build.gradle、README.md 与 AGENTS.md。Git Bash 启动受限，`sh gradlew build` 未启动 Gradle。改用 `gradlew.bat build --offline --no-daemon --console=plain --rerun-tasks`，7 项任务全部执行成功。固定地图、五档帧率、种子 0–999 及独立画面对比通过。未真人试玩或试听。 |
+| 2026-12-22 | 阶段 2 · 角色、障碍和道具 | 新增 10 个文件，更新 22 个文件，明细见下。沙箱内 Git Bash 启动受限，沙箱外重跑 `sh gradlew build` 成功，6 项执行、1 项已是最新。三张固定地图、五档帧率、独立机制和 1,000 个随机种子通过。另做 10,000 个种子的基础跳跃回放、隐藏窗口回放和 OGG 解码检查。桌面 JAR 已包含新图及音效。未真人试玩或试听。 |
+
+### 阶段 2 文件清单
+
+以本轮开始时桌面个人版的文件内容为准，Java 文件省略扩展名。开始时已有未提交和未跟踪文件，保留既有工作。
+
+| 范围 | 本轮新增 | 本轮在原文件上更新 | 完成内容 |
+| --- | --- | --- | --- |
+| 输入与物理 | — | InputController、Player、Actor、PlatformMotion | 双 Shift 单次输入、朝向、倍率、冲刺冷却与碰墙中断，支持玩家专属碰撞。 |
+| 关卡与规则 | Pickup、Wire、ScoreCalculator | LevelMap、GameObject、GameObjectFactory、GameWorld | 解析和创建编号 8–14，处理锁门、重生、道具、伤害、电线时序和分数。 |
+| 敌人 | PatrolEnemy、AttackEnemy、JumpEnemy | Enemy | 共用探路和接触伤害，按子类实现状态转换，重生恢复原类型。 |
+| 声画与操作反馈 | PlayerEffects、KeyPrompt | GameScreen、Hud、CameraController、WorldRenderer、Sprite、GameEvent、AudioManager、RespawnProtection | 角色与道具外观、提示、计时、冷却、开门声、受伤反馈及结算。 |
+| 地图与检查 | assets/worlds/test-mechanics.properties、MechanicsCheck | GameplayCheck、RouteCheck | 检查关卡、物品效果、出口、敌人、计分、角色移动和生成路线。 |
+| 文档 | — | README.md、assets/ASSETS.md、AGENTS.md | 记录编号、素材位置、手动试玩、阶段进度与验证范围。 |
+
+开始前已有改动且本轮未动的文件包括 `BfsLevelGenerator.java`、`MenuScreen.java`、`PlatformerGame.java`、`DesktopLauncher.java`、`core/build.gradle` 和 `assets/worlds/test-actors.properties`。临时检查及截图仅在被忽略的 `build/phase2-audit/` 下。

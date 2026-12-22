@@ -35,27 +35,33 @@ final class RouteCheck {
     /** Walks to a marker or jumps to the next roof, with a timeout for unreachable targets. */
     private static void approach(GameWorld world, LevelMap level, Platform target) {
         PlatformMotion body = world.player().body;
+        // A route may cross the final roof on the way back to a lower key.
+        // Aim beside the lock on that visit, keeping the real landing check intact.
+        int goal = target.middle();
+        if (!world.exitOpen() && target.marker().equals(level.first(LevelMap.EXIT))) {
+            goal = target.left();
+        }
         for (int step = 0; step < 400 && world.running() && world.lives() == 3; step++) {
-            int direction = steer(body, target);
+            int direction = steer(body, goal);
             if (target.supports(body) && direction == 0) return;
-            boolean jump = body.grounded && !target.supports(body) && canLand(level, body, target);
+            boolean jump = body.grounded && !target.supports(body) && canLand(level, body, target, goal);
             world.step(direction, jump, false);
         }
     }
 
     /** Probes one grounded jump without moving the real player. */
-    private static boolean canLand(LevelMap level, PlatformMotion body, Platform target) {
+    private static boolean canLand(LevelMap level, PlatformMotion body, Platform target, int goal) {
         PlatformMotion probe = new PlatformMotion(body.x, body.y, true);
         for (int step = 0; step < 180; step++) {
-            probe.step(level, steer(probe, target), step == 0, false);
+            probe.step(level, steer(probe, goal), step == 0, false);
             if (probe.grounded) return target.supports(probe);
         }
         return false;
     }
 
-    /** Aims for the middle cell and stops within one horizontal step. */
-    private static int steer(PlatformMotion body, Platform target) {
-        double distance = target.middle() + 0.5 - (body.x + PlatformMotion.WIDTH / 2);
+    /** Aims for the chosen cell and stops within one horizontal step. */
+    private static int steer(PlatformMotion body, int goal) {
+        double distance = goal + 0.5 - (body.x + PlatformMotion.WIDTH / 2);
         if (Math.abs(distance) < 0.044) return 0;
         return distance > 0 ? 1 : -1;
     }

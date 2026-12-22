@@ -10,9 +10,14 @@ final class GameObjectFactory {
         return new Player(level, level.first(LevelMap.ENTRY));
     }
 
-    /** Creates the same patrol on initial load and after a lost life. */
+    /** Restores the original enemy type and behaviour after a lost life. */
     static Enemy enemy(LevelMap level, LevelMap.Cell spawn) {
-        return new Enemy(level, spawn);
+        return switch (level.idAt(spawn.x(), spawn.y())) {
+            case LevelMap.ENEMY -> new PatrolEnemy(level, spawn);
+            case LevelMap.ATTACKER -> new AttackEnemy(level, spawn);
+            case LevelMap.JUMPER -> new JumpEnemy(level, spawn);
+            default -> throw new IllegalArgumentException("No enemy at " + spawn);
+        };
     }
 
     /** Builds a map object, leaving unsupported cells empty. */
@@ -24,9 +29,14 @@ final class GameObjectFactory {
             case LevelMap.ENTRY -> new Entry(cell);
             case LevelMap.EXIT -> new Exit(cell);
             case LevelMap.TRAP -> new Trap(cell);
-            case LevelMap.ENEMY -> enemy(level, cell);
+            case LevelMap.ENEMY, LevelMap.ATTACKER, LevelMap.JUMPER -> enemy(level, cell);
             case LevelMap.KEY -> new Key(cell);
             case LevelMap.PLATFORM -> new Platform(cell);
+            case LevelMap.WIRE -> new Wire(cell);
+            case LevelMap.HEART -> new Pickup(cell, Pickup.Kind.HEART);
+            case LevelMap.SPEED -> new Pickup(cell, Pickup.Kind.SPEED);
+            case LevelMap.SHIELD -> new Pickup(cell, Pickup.Kind.SHIELD);
+            case LevelMap.FRAGMENT -> new Pickup(cell, Pickup.Kind.FRAGMENT);
             default -> null;
         };
     }

@@ -1,5 +1,7 @@
 package de.tum.cit.fop.platformer;
 
+import com.badlogic.gdx.graphics.Color;
+import com.badlogic.gdx.graphics.Texture;
 import com.badlogic.gdx.graphics.g2d.SpriteBatch;
 import com.badlogic.gdx.utils.ScreenUtils;
 
@@ -9,12 +11,16 @@ final class WorldRenderer implements GameObject.Painter {
     private final SpriteBatch batch;
     private final GameAssets assets;
     private final CameraController camera;
+    private final Texture pixel;
+    private final PlayerEffects effects;
 
     /** Borrows screen textures and application rendering resources. */
-    WorldRenderer(SpriteBatch batch, GameAssets assets, LevelMap level) {
-        this.batch = batch;
+    WorldRenderer(PlatformerGame game, GameAssets assets, LevelMap level, GameEvents events) {
+        batch = game.getSpriteBatch();
         this.assets = assets;
         camera = new CameraController(level);
+        pixel = game.getSkin().get("white", Texture.class);
+        effects = new PlayerEffects(batch, pixel, events);
     }
 
     /** Updates the world viewport. */
@@ -23,22 +29,82 @@ final class WorldRenderer implements GameObject.Painter {
     }
 
     /** Draws the interpolated world without advancing the simulation. */
-    void draw(GameWorld world, double alpha) {
-        camera.apply(batch, world.player(), alpha);
+    void draw(GameWorld world, double alpha, float delta) {
+        camera.apply(batch, world.player(), alpha, effects.shake(143), effects.shake(101));
         ScreenUtils.clear(0.10f, 0.16f, 0.25f, 1);
         batch.begin();
         for (TileObject tile : world.tiles()) {
-            if (camera.visible(tile.spawn.x())) tile.draw(this, alpha);
+            if (!camera.visible(tile.spawn.x())) continue;
+            tile.draw(this, alpha);
+            if (tile instanceof Exit && !world.exitOpen()) tile(Sprite.LOCK, tile.spawn.x(), tile.spawn.y());
+            if (tile instanceof Wire wire) drawWire(wire);
         }
-        for (Enemy enemy : world.enemies()) enemy.draw(this, alpha);
-        if (world.playerVisible()) world.player().draw(this, alpha);
+        for (Enemy enemy : world.enemies()) {
+            enemy.draw(this, alpha);
+            if (enemy instanceof AttackEnemy sentry && sentry.alerted()) {
+                drawAlert((float) (enemy.renderX(alpha) + enemy.width / 2), (float) enemy.renderY(alpha) + 1);
+            }
+        }
+        effects.draw(this, world, alpha, delta);
         batch.end();
     }
 
-    /** Draws one full terrain cell. */
+    /** Marks a detected player even if the sentry cannot cross the gap. */
+    private void drawAlert(float x, float y) {
+        batch.setColor(1, 0.78f, 0.19f, 1);
+        batch.draw(pixel, x - 0.07f, y + 0.2f, 0.14f, 0.33f);
+        batch.draw(pixel, x - 0.07f, y, 0.14f, 0.13f);
+        batch.setColor(Color.WHITE);
+    }
+
+    /** Adds a shrinking phase strip, warning sparks and a moving live arc to the floor cable. */
+    private void drawWire(Wire wire) {
+        int x = wire.spawn.x();
+        int y = wire.spawn.y();
+        float remaining = wire.remaining();
+        switch (wire.phase()) {
+            case SAFE -> batch.setColor(0.28f, 1, 0.66f, 1);
+            case WARNING -> {
+                batch.setColor(1, 0.74f, 0.14f, 1);
+                for (int i = 0; i < 3; i++) {
+                    float rise = (1 - remaining + i * 0.13f) * 4 % 1;
+                    batch.draw(pixel, x + 0.18f + i * 0.28f, y + 0.3f + rise * 0.4f, 0.07f, 0.12f);
+                }
+            }
+            case LIVE -> {
+                batch.setColor(1, 0.20f, 0.12f, 0.45f);
+                batch.draw(pixel, x, y, 1, (float) wire.height);
+                batch.setColor(1, 0.95f, 0.63f, 1);
+                for (int i = 0; i < 20; i++) {
+                    int wave = (i + (int) (remaining * 48)) % 8;
+                    float rise = Math.abs(wave - 4) * 0.07f;
+                    batch.draw(pixel, x + i * 0.05f, y + 0.08f + rise, 0.06f, 0.11f);
+                }
+                batch.setColor(1, 0.27f, 0.2f, 1);
+            }
+        }
+        batch.draw(pixel, x, y + 0.02f, remaining, 0.06f);
+        batch.draw(pixel, x, y + 0.12f, 0.12f, 0.22f);
+        batch.draw(pixel, x + 0.88f, y + 0.12f, 0.12f, 0.22f);
+        batch.setColor(Color.WHITE);
+    }
+
+    /** Aligns the cable with its low hitbox and adds a cyan rim to shield pickups. */
     @Override
     public void tile(Sprite sprite, int x, int y) {
-        batch.draw(assets.frame(sprite, false), x, y, 1, 1);
+        float bottom = sprite == Sprite.CABLE ? y - 0.27f : y;
+        batch.draw(assets.frame(sprite, false), x, bottom, 1, 1);
+        if (sprite == Sprite.SHIELD) {
+            batch.setColor(0.32f, 0.92f, 1, 1);
+            batch.draw(pixel, x + 0.1f, y + 0.86f, 0.8f, 0.05f);
+            for (int side = -1; side <= 1; side += 2) {
+                batch.draw(pixel, x + 0.47f + side * 0.37f, y + 0.44f, 0.06f, 0.43f);
+                for (int i = 0; i < 6; i++) {
+                    batch.draw(pixel, x + 0.47f + side * i * 0.064f, y + 0.09f + i * 0.06f, 0.07f, 0.08f);
+                }
+            }
+            batch.setColor(Color.WHITE);
+        }
     }
 
     /** Keeps the square sprite centered on the actor's feet. */

@@ -1,6 +1,6 @@
 package de.tum.cit.fop.platformer;
 
-/** Shared movement, facing and interpolation for the player and patrols. */
+/** Shared movement, facing and interpolation for the player and enemies. */
 abstract class Actor extends GameObject {
     private static final double FRAME_TIME = 0.12;
     private final Sprite idle;
@@ -36,11 +36,16 @@ abstract class Actor extends GameObject {
     }
 
     /** Saves the previous position and reports whether a horizontal move succeeded. */
-    boolean move(LevelMap level, int direction, boolean drop) {
+    boolean move(LevelMap level, double run, boolean drop) {
         previousX = body.x;
         previousY = body.y;
-        body.step(level, direction, false, drop);
+        body.step(level, run, false, drop);
         return body.x != previousX;
+    }
+
+    /** Returns the last travel direction, including when standing still. */
+    int facing() {
+        return facingRight ? 1 : -1;
     }
 
     /** Advances the walk cycle and preserves the last facing direction at rest. */

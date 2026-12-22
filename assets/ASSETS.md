@@ -59,10 +59,12 @@ Both sheets use zero-based `(column, row)` coordinates from the top left. Level 
 | **Spikes Trap (`4`)** | (8, 3) | `tile_0068` | Floor spikes in the lower half of the tile |
 | **Golden Key (`6`)** | (7, 1) | `tile_0027` | Collectible key to unlock the exit |
 | **Platform (`7`)** | (6, 7) | `tile_0146` | One-way wooden plank |
-| **Lock Block** | (8, 1) | `tile_0028` | Keyhole block |
-| **Coin** | (11–12, 7) | `tile_0151..0152` | Coin frames |
-| **Heart** | (4–6, 2) | `tile_0044..0046` | Full, half and empty hearts |
-| **Power-up** | — | — | Speed boots power-up icon. 素材表中未找到 |
+| **Lock Block** | (8, 1) | `tile_0028` | Covers the flag base until a key is collected |
+| **Live wire (`10`)** | (11, 4) | `tile_0091` | Horizontal cable with a phase strip, warning sparks and electric arc drawn by libGDX |
+| **Heart (`11`)** | (4, 2) | `tile_0044` | Full heart |
+| **Speed (`12`)** | (8, 4) | `tile_0088` | Right-pointing arrow |
+| **Shield (`13`)** | (7, 3) | `tile_0067` | Blue gem with a cyan shield outline |
+| **Signal fragment (`14`)** | (11, 7) | `tile_0151` | Gold coin |
 | **Digits** | (0–19, 8) | `tile_0160..0179` | Two sets of digits from 0 to 9 |
 
 The extra door and flag pieces draw behind actors. Only the base cells define the spawn and exit.
@@ -81,9 +83,7 @@ The extra door and flag pieces draw behind actors. Only the base cells define th
 | **Pink Hero Skin** | (4–5, 0) | Alternate character skin (idle, walk) |
 | **Yellow Hero Skin** | (6–7, 0) | Alternate character skin (idle, walk) |
 | **Patrol Enemy (`5`)** | (0, 2), (1, 2) | Small blue monster with both frames aligned to the floor |
-| **Small Critter (`5`)** | (4–5, 1) | Small yellow fish-like creature with a forked tail. Intended as a secondary walking critter. |
-| **Jump Enemy (`5`)** | (0–2, 2) small, (3–5, 2) large | Blue monsters with gray feet and a flattened pose in each set. Intended to jump at regular intervals. |
-| **Attack Enemy (`5`)** | (6–8, 2) | Orange flying creature with gray wings. Intended to flap its wings and charge or dive. |
-| **Spiky Monster (`5`)** | (6–8, 1) | Armored obstacle with a red shell and a single gray spike on top. |
+| **Attack Enemy (`8`)** | (6–7, 1) | Red helmet with a gray spike. An amber exclamation mark appears during pursuit and while blocked. |
+| **Jump Enemy (`9`)** | (8, 2), (7, 2) | Orange creature with folded wings at rest and extended wings in the air. |
 
 The player and patrol frames face left. The game mirrors them for rightward travel and keeps the last facing direction at rest.

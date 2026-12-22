@@ -12,6 +12,7 @@ import static de.tum.cit.fop.platformer.GameEvent.*;
 public final class GameplayCheck implements GameWorld.Controls {
     private boolean jump;
     private boolean drop;
+    private boolean dash;
 
     /** Starts with no queued input. */
     private GameplayCheck() { }
@@ -38,6 +39,14 @@ public final class GameplayCheck implements GameWorld.Controls {
         return pressed;
     }
 
+    /** Keeps Shift queued across a frame with no simulation step. */
+    @Override
+    public boolean takeDash() {
+        boolean pressed = dash;
+        dash = false;
+        return pressed;
+    }
+
     /** Loads the same map used by the desktop menu. */
     private static LevelMap load(String name) throws IOException {
         try (var reader = Files.newBufferedReader(Path.of("assets/worlds", name + ".properties"))) {
@@ -61,7 +70,7 @@ public final class GameplayCheck implements GameWorld.Controls {
                 throw new AssertionError(name + " unexpected finish state at frame " + frame);
             }
         }
-        List<GameEvent> expected = List.of(RESTARTED, JUMPED, KEY_COLLECTED, JUMPED, LEVEL_COMPLETED);
+        List<GameEvent> expected = List.of(RESTARTED, JUMPED, KEY_COLLECTED, DOOR_OPENED, JUMPED, LEVEL_COMPLETED);
         if (!world.hasKey() || world.lives() != 3 || !received.equals(expected)) {
             throw new AssertionError(name + " failed: " + received);
         }
@@ -98,7 +107,8 @@ public final class GameplayCheck implements GameWorld.Controls {
             input.jump = frame == 8 || frame == 52;
             world.advance(1f / 60, input);
         }
-        List<GameEvent> expected = List.of(RESTARTED, JUMPED, KEY_COLLECTED, JUMPED, LIFE_LOST, RESPAWNED);
+        List<GameEvent> expected = List.of(RESTARTED, JUMPED, KEY_COLLECTED, DOOR_OPENED,
+                JUMPED, LIFE_LOST, RESPAWNED);
         if (!world.hasKey() || world.lives() != 2 || !received.equals(expected)) {
             throw new AssertionError("Unexpected patrol contact: " + received);
         }
@@ -114,15 +124,17 @@ public final class GameplayCheck implements GameWorld.Controls {
     }
 
     /** Compares a half-second of movement against sixty individual physics steps. */
-    private static void checkTiming(LevelMap level) {
+    private static void checkTiming(LevelMap level, boolean dash) {
         GameWorld reference = new GameWorld(level, new GameEvents());
-        for (int step = 0; step < 60; step++) reference.step(1, step == 0, false);
+        for (int step = 0; step < 60; step++) reference.step(1, step == 0, false, dash && step == 0);
         for (int fps : new int[]{30, 60, 120, 144, 240}) {
             GameWorld world = new GameWorld(level, new GameEvents());
             GameplayCheck input = new GameplayCheck();
             input.jump = true;
+            input.dash = dash;
             for (int frame = 0; frame < fps / 2; frame++) world.advance(1f / fps, input);
-            if (world.player().x() != reference.player().x() || world.player().y() != reference.player().y()) {
+            if (world.player().x() != reference.player().x() || world.player().y() != reference.player().y()
+                    || world.player().cooldown() != reference.player().cooldown()) {
                 throw new AssertionError("Movement changed at " + fps + " FPS");
             }
         }
@@ -132,12 +144,14 @@ public final class GameplayCheck implements GameWorld.Controls {
     public static void main(String[] args) throws IOException {
         LevelMap rooftop = load("rooftop");
         LevelMap actors = load("test-actors");
-        checkTiming(rooftop);
+        checkTiming(rooftop, false);
+        checkTiming(rooftop, true);
         replay("rooftop", rooftop, 40, 155, -1, 230);
         replay("test-actors", actors, 8, 163, 49, 232);
         checkRespawn(actors);
         checkGameOver(actors);
         System.out.println("Passed: rooftop, test-actors, events, restart and 30/60/120/144/240 FPS");
+        MechanicsCheck.verify(load("test-mechanics"));
         RouteCheck.verifySeeds(1000);
     }
 }
