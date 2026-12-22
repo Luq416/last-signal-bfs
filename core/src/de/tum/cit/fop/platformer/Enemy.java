@@ -2,13 +2,33 @@ package de.tum.cit.fop.platformer;
 
 /** Shares contact damage and terrain probes between the three enemy behaviours. */
 abstract class Enemy extends Actor {
+    private static final double FRAME_TIME = 0.12;
+    private final Sprite idle;
+    private final Sprite stride;
+    private double walkTime;
+
     /** The current action, also used to draw the detection marker. */
     enum State { IDLE, PATROLLING, CHASING, BLOCKED, JUMPING }
     State state = State.IDLE;
 
     /** Assigns the two animation frames for the concrete enemy type. */
     Enemy(LevelMap level, LevelMap.Cell cell, Sprite idle, Sprite stride) {
-        super(level, cell, idle, stride);
+        super(level, cell);
+        this.idle = idle;
+        this.stride = stride;
+    }
+
+    /** Advances the original two-frame enemy walk cycle. */
+    void animate(int direction) {
+        face(direction);
+        walkTime = direction != 0 && body.grounded ? walkTime + PlatformMotion.STEP : 0;
+    }
+
+    /** Selects the walking or airborne frame from the packed enemy sheet. */
+    @Override
+    void draw(Painter painter, double alpha) {
+        boolean standing = body.grounded && (int) (walkTime / FRAME_TIME) % 2 == 0;
+        painter.actor(standing ? idle : stride, facing() > 0, renderX(alpha) + width / 2, renderY(alpha));
     }
 
     /** Chooses and performs one action using the player's current physics position. */

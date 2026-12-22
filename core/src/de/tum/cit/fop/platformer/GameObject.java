@@ -9,6 +9,9 @@ abstract class GameObject {
 
         /** Draws a character frame centered over the feet. */
         void actor(Sprite sprite, boolean right, double centerX, double feetY);
+
+        /** Draws an indexed technician pose with a shared foot anchor. */
+        void technician(PlayerAnimator.Pose pose, int index, boolean right, double centerX, double feetY);
     }
 
     /** Actions that a contact can request from the current world. */
@@ -19,8 +22,8 @@ abstract class GameObject {
         /** Applies one collectible and reports whether it was consumed. */
         boolean collect(Pickup.Kind kind);
 
-        /** Attempts to finish using the current key state. */
-        void tryExit();
+        /** Attempts to finish at the touched flag using the current key state. */
+        void tryExit(LevelMap.Cell exit);
 
         /** Applies damage unless the player is protected. */
         void hit();

@@ -8,6 +8,8 @@ import com.badlogic.gdx.utils.ScreenUtils;
 /** Draws scenery, enemies and the player in that order using the shared batch. */
 final class WorldRenderer implements GameObject.Painter {
     private static final float ACTOR_SIZE = 0.9f;
+    private static final float TECHNICIAN_SCALE = (float) PlatformMotion.HEIGHT / 270;
+    private static final int BOOT_PADDING = 4;
     private final SpriteBatch batch;
     private final GameAssets assets;
     private final CameraController camera;
@@ -107,10 +109,19 @@ final class WorldRenderer implements GameObject.Painter {
         }
     }
 
-    /** Keeps the square sprite centered on the actor's feet. */
+    /** Keeps the original square enemy sprite centered on its feet. */
     @Override
     public void actor(Sprite sprite, boolean right, double centerX, double feetY) {
         float left = (float) (centerX - ACTOR_SIZE / 2);
         batch.draw(assets.frame(sprite, right), left, (float) feetY, ACTOR_SIZE, ACTOR_SIZE);
+    }
+
+    /** Mirrors the right-facing atlas around the feet without mutating its shared regions. */
+    @Override
+    public void technician(PlayerAnimator.Pose pose, int index, boolean right, double centerX, double feetY) {
+        var frame = assets.technicianFrame(pose, index);
+        float width = frame.getRegionWidth() * TECHNICIAN_SCALE * (right ? 1 : -1);
+        float bottom = (float) feetY - BOOT_PADDING * TECHNICIAN_SCALE;
+        batch.draw(frame, (float) centerX - width / 2, bottom, width, frame.getRegionHeight() * TECHNICIAN_SCALE);
     }
 }

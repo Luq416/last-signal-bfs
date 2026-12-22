@@ -10,6 +10,7 @@ import com.badlogic.gdx.graphics.Texture;
 import com.badlogic.gdx.graphics.Texture.TextureFilter;
 import com.badlogic.gdx.graphics.g2d.BitmapFont;
 import com.badlogic.gdx.graphics.g2d.SpriteBatch;
+import com.badlogic.gdx.graphics.g2d.TextureAtlas;
 import com.badlogic.gdx.graphics.g2d.TextureRegion;
 import com.badlogic.gdx.graphics.g2d.freetype.FreeTypeFontGenerator;
 import com.badlogic.gdx.graphics.g2d.freetype.FreeTypeFontGenerator.FreeTypeFontParameter;
@@ -25,6 +26,8 @@ import java.util.List;
 final class GameAssets implements Disposable {
     private final EnumMap<Sprite, TextureRegion> frames = new EnumMap<>(Sprite.class);
     private final EnumMap<Sprite, TextureRegion> mirrored = new EnumMap<>(Sprite.class);
+    private final EnumMap<PlayerAnimator.Pose, TextureRegion[]> technician =
+            new EnumMap<>(PlayerAnimator.Pose.class);
     private final List<Disposable> owned = new ArrayList<>();
 
     /** Tracks each resource once, even when several objects share it. */
@@ -38,8 +41,9 @@ final class GameAssets implements Disposable {
         return own(new SpriteBatch());
     }
 
-    /** Slices each frame once and keeps left and right character frames separate. */
+    /** Loads the right-facing technician and slices the terrain and left-facing enemy sheets. */
     void loadSprites() {
+        loadTechnician();
         Texture terrain = texture("platformer/tilemap_packed.png");
         Texture actors = texture("platformer/tilemap-characters_packed.png");
         for (Sprite sprite : Sprite.values()) {
@@ -53,6 +57,23 @@ final class GameAssets implements Disposable {
                 mirrored.put(sprite, right);
             }
         }
+    }
+
+    /** Resolves all named sequences once and releases their shared texture with this screen. */
+    private void loadTechnician() {
+        TextureAtlas atlas = own(new TextureAtlas(resolveAsset("platformer/technician/technician.atlas")));
+        for (PlayerAnimator.Pose pose : PlayerAnimator.Pose.values()) {
+            var sequence = atlas.findRegions(pose.region);
+            if (sequence.size != pose.count) {
+                throw new IllegalStateException("Expected " + pose.count + " technician frames for " + pose.region);
+            }
+            technician.put(pose, sequence.toArray(TextureRegion.class));
+        }
+    }
+
+    /** Returns one right-facing frame without changing the shared region. */
+    TextureRegion technicianFrame(PlayerAnimator.Pose pose, int index) {
+        return technician.get(pose)[index];
     }
 
     /** Returns the original region or its precomputed right-facing copy. */

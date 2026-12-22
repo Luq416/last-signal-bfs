@@ -2,6 +2,7 @@ package de.tum.cit.fop.platformer;
 
 /** Handles jumps, ledge grace and short, collision-limited bursts of horizontal speed. */
 final class Player extends Actor {
+    private final PlayerAnimator animator = new PlayerAnimator();
     static final int DASH_COOLDOWN = PlatformMotion.HZ;
     private static final int DASH_DURATION = (int) Math.round(0.15 / PlatformMotion.STEP);
     private static final double DASH_FACTOR = 3;
@@ -16,9 +17,9 @@ final class Player extends Actor {
     private int dashRemaining;
     private int cooldown;
 
-    /** Creates a right-facing courier with no buffered input. */
+    /** Creates a right-facing technician with no buffered input. */
     Player(LevelMap level, LevelMap.Cell cell) {
-        super(level, cell, Sprite.PLAYER_IDLE, Sprite.PLAYER_STRIDE);
+        super(level, cell);
     }
 
     /** Locks the direction at takeoff and ignores new requests during cooldown. */
@@ -58,7 +59,8 @@ final class Player extends Actor {
         int heading = dashing() ? dashDirection : direction;
         double factor = dashing() ? DASH_FACTOR : boosted ? SPEED_FACTOR : 1;
         boolean moved = move(level, heading * factor, dropPending && !jump);
-        animate(moved ? heading : 0);
+        face(moved ? heading : 0);
+        animator.step(body, wasGrounded, moved, dashing(), factor);
         if (dashing()) dashRemaining = body.blocked ? 0 : dashRemaining - 1;
         if (cooldown > 0) cooldown--;
 
@@ -67,5 +69,11 @@ final class Player extends Actor {
         else if (wasGrounded) coyoteSteps = COYOTE_STEPS;
         else if (coyoteSteps > 0) coyoteSteps--;
         dropPending = false;
+    }
+
+    /** Draws the technician using the same interpolated feet as the camera. */
+    @Override
+    void draw(Painter painter, double alpha) {
+        animator.draw(painter, facing() > 0, renderX(alpha) + width / 2, renderY(alpha));
     }
 }

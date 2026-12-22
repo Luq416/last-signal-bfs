@@ -12,11 +12,13 @@ final class PlayerEffects {
 
     private static final float TRAIL_LIFETIME = 0.15f;
     private static final float SHAKE_TIME = 0.20f;
+    private static final float RECOIL_TIME = 0.16f;
     private final SpriteBatch batch;
     private final Texture pixel;
     private final ArrayDeque<Echo> trail = new ArrayDeque<>();
     private float time;
     private float hitAge = 1;
+    private float finishAge;
     private float burstX;
     private float burstY;
 
@@ -31,6 +33,7 @@ final class PlayerEffects {
     private void onEvent(GameEvent event) {
         if (event == GameEvent.LIFE_LOST || event == GameEvent.RESTARTED) {
             trail.clear();
+            finishAge = 0;
             hitAge = event == GameEvent.LIFE_LOST ? 0 : 1;
         }
     }
@@ -50,20 +53,27 @@ final class PlayerEffects {
         for (Echo pose : trail) {
             float opacity = 0.58f * (1 - (time - pose.time) / TRAIL_LIFETIME);
             batch.setColor(0.35f, 0.95f, 1, opacity);
-            painter.actor(Sprite.PLAYER_STRIDE, pose.right, pose.x, pose.y);
+            painter.technician(PlayerAnimator.Pose.DASH, 0, pose.right, pose.x, pose.y);
         }
         if (world.running() && player.dashing() && (trail.isEmpty() || time - trail.getLast().time >= 0.025f)) {
             trail.addLast(new Echo(x, y, player.facing() > 0, time));
         }
-        if (world.shielded()) drawShield(x, y + 0.45f);
+        if (world.shielded() && !world.finished()) drawShield(x, y + 0.45f);
         if (hitAge == 0) {
             burstX = x;
             burstY = y + 0.45f;
         }
         if (hitAge < 0.5f) drawSparks();
-        float tint = hitAge < 1 ? 0.16f : 1;
+        float tint = hitAge < 1 && !world.finished() ? 0.16f : 1;
         batch.setColor(1, tint, tint, world.playerVisible() ? 1 : 0.32f);
-        player.draw(painter, alpha);
+        if (world.finished()) {
+            PlayerAnimator.drawFinish(painter, world.reachedExit(), x, y, finishAge);
+            finishAge += delta;
+        } else if (world.lives() == 0 || (hitAge < RECOIL_TIME && !player.dashing())) {
+            painter.technician(PlayerAnimator.Pose.HURT, 0, player.facing() > 0, x, y);
+        } else {
+            player.draw(painter, alpha);
+        }
         batch.setColor(Color.WHITE);
         time += delta;
         hitAge += delta;

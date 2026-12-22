@@ -2,9 +2,9 @@
 
 停电后，维修员穿过屋顶，找到中继钥匙，再到出口恢复广播。这是基于 FoP 的 Java / libGDX 模板搭出的第一个可玩版本。
 
-**维修员角色预览**　[动作演示](docs/technician.gif) · [关卡试装](docs/technician-level.gif) · [透明图集](assets/platformer/technician/technician.png) · [切帧说明](assets/ASSETS.md#4-radio-technician-animation-preview)。当前正式游戏仍使用原角色。
+**广播维修员**　[动作演示](docs/technician.gif) · [关卡预览](docs/technician-level.gif) · [透明图集](assets/platformer/technician/technician.png) · [切帧说明](assets/ASSETS.md#4-radio-technician-animation)。所有关卡默认使用橙色工装、青色围巾的维修员。
 
-计划由 `GameAssets` 加载独立图集，由玩家动画类根据移动、跳跃、冲刺和受伤状态选帧。`WorldRenderer` 按脚底对齐，`PlayerEffects` 为残影保留当时的冲刺姿势。触碰已开放的出口时立即结算，画面落地后再播放维修动作。保持现有碰撞箱、固定步长、BFS 和敌人贴图。
+`GameAssets` 在进入关卡时加载独立图集。`PlayerAnimator` 利用物理步选择眨眼、奔跑、跳跃、下落、冲刺和落地姿势。加速会同步提高跑步动画的播放速度。`WorldRenderer` 按脚底对齐并在向左时镜像，`PlayerEffects` 负责冲刺残影、受伤后仰和红闪。触碰开放的出口时立即结算，角色在接触的旗杆处落地并掏出扳手。此动作只改变画面，碰撞箱、计分和 BFS 规则保持原样。
 
 ## 开始运行
 
@@ -61,10 +61,11 @@
 
 在根目录运行 `sh gradlew build`，Windows PowerShell 可运行 `.\gradlew.bat build`。只跑游戏逻辑回归时，运行 `sh gradlew :core:gameplayCheck` 或 `.\gradlew.bat :core:gameplayCheck`。
 
-Gradle 的 `check` 会调用 `:core:gameplayCheck`。测试放在 `core/checks/`，不需要图形窗口、音频设备或第三方测试库。即使默认的 `:core:test` 显示 `NO-SOURCE`，也可以从 `:core:gameplayCheck` 下的三行 `Passed` 确认回放已执行。
+Gradle 的 `check` 会调用 `:core:gameplayCheck`。测试放在 `core/checks/`，不需要图形窗口、音频设备或第三方测试库。即使默认的 `:core:test` 显示 `NO-SOURCE`，也可以从 `:core:gameplayCheck` 下的四行 `Passed` 确认回放已执行。
 
 - `GameplayCheck` 回放两张原有固定地图，核对通关帧、事件顺序、巡逻敌人和陷阱伤害、掉命保留钥匙、重开重置。将 30、60、120、144、240 FPS 下的普通跳跃和冲刺起跳与 60 个物理步的坐标、冷却对比。
 - `MechanicsCheck` 用小地图逐项验证冲刺、锁门、无钥匙地图、四种道具、掉落、重生保护、电线和三种敌人，再在 `test-mechanics` 做一次完整按键回放，检查开门事件和 5530 分结算。
+- `PlayerAnimationCheck` 记录玩家发出的绘制请求，检查待机两帧、跑步八帧、向左冲刺、起跳下落、落地和多出口地图的维修位置。
 - `RouteCheck` 生成种子 0–999 的关卡，在内存中按地图格式写出并读回，沿 BFS 路线给真实玩家发送移动和地面起跳输入。部分路线先经过出口屋顶，再折返拿低处的钥匙，第一次经过时瞄准锁旁的地面。每关都要拿到钥匙、触发出口且保留三条命，不使用冲刺或加速。
 
 ### 手动试玩 test-mechanics

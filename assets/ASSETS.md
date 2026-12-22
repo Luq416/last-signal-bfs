@@ -25,6 +25,7 @@ assets/
 │   ├── DejaVuSans.ttf           # Crisp open TrueType font (FreeType HiDPI rendering)
 │   └── DejaVuSans-Bold.ttf      # Bold variant for UI buttons, titles, and HUD
 ├── platformer/
+│   ├── technician/              # Active player atlas and its transparent PNG
 │   ├── tilemap_packed.png       # Unified tilemap sheet (360 × 162 px, 20 × 9 grid of 18 × 18 tiles)
 │   ├── tilemap-characters_packed.png # Characters & enemies sheet (216 × 72 px, 9 × 3 grid of 24 × 24 tiles)
 │   ├── tilemap-backgrounds_packed.png# Backgrounds sheet (192 × 72 px, 24 × 24 tiles)
@@ -78,7 +79,7 @@ The extra door and flag pieces draw behind actors. Only the base cells define th
 
 | Category | Grid (column, row) | Description |
 | :--- | :--- | :--- |
-| **Player (Green Hero)** | (0, 0), (1, 0) | First frame at rest, both while walking, second while airborne |
+| **Original Green Hero** | (0, 0), (1, 0) | Starter player artwork retained in the packed sheet |
 | **Blue Hero Skin** | (2–3, 0) | Alternate character skin (idle, walk) |
 | **Pink Hero Skin** | (4–5, 0) | Alternate character skin (idle, walk) |
 | **Yellow Hero Skin** | (6–7, 0) | Alternate character skin (idle, walk) |
@@ -86,19 +87,19 @@ The extra door and flag pieces draw behind actors. Only the base cells define th
 | **Attack Enemy (`8`)** | (6–7, 1) | Red helmet with a gray spike. An amber exclamation mark appears during pursuit and while blocked. |
 | **Jump Enemy (`9`)** | (8, 2), (7, 2) | Orange creature with folded wings at rest and extended wings in the air. |
 
-The player and patrol frames face left. The game mirrors them for rightward travel and keeps the last facing direction at rest.
+The original green hero and patrol face left. The enemy renderer mirrors the packed frames for rightward travel.
 
-## 4. Radio technician animation preview
+## 4. Radio technician animation
 
-The [source PNG](platformer/technician/technician.png) was generated with the built-in OpenAI image generation tool using the [character prompt](../docs/technician-prompt.txt). The [libGDX atlas](platformer/technician/technician.atlas) defines 16 independently positioned regions in the original transparent 1254 × 1254 PNG. The current gameplay screen still uses the starter character.
+The [source PNG](platformer/technician/technician.png) was generated with the built-in OpenAI image generation tool using the [character prompt](../docs/technician-prompt.txt). The [libGDX atlas](platformer/technician/technician.atlas) defines 16 independently positioned regions in the original transparent 1254 × 1254 PNG. All levels use this technician for the player.
 
-| Sheet row | Regions from left to right | Suggested playback |
+| Sheet row | Regions from left to right | Playback |
 | --- | --- | --- |
 | 1 | `idle` 0, `idle` 1, `hurt`, `repair` | Hold the open-eye idle pose, blink briefly, recoil on life loss and kneel when restoring the relay. |
 | 2 | `run` 0–3 | First half of the running cycle. |
-| 3 | `run` 4–7 | Second half of the cycle. Loop all eight at 80 ms per frame as a starting point. |
+| 3 | `run` 4–7 | Second half of the cycle. All eight loop at 80 ms per frame at normal speed and 1.5 times faster during a speed boost. |
 | 4 | `rise`, `fall`, `dash`, `land` | Use vertical velocity for the air poses, the dash timer for the burst and a short grounded transition for landing. |
 
-Load the atlas once per game screen. Use `findRegions("run")` for the indexed sequence and `findRegion("dash")` for individual poses. Each untrimmed region is 288 × 280 pixels with the foot anchor at (144, 4) measured from its lower left. Use the same scale for every pose, approximately `0.9f / 270f` tiles per pixel. Flip separate region copies for leftward movement because the source artwork faces right.
+`GameAssets` loads and validates the named sequences once per game screen and disposes the atlas with the level. Each untrimmed region is 288 × 280 pixels with the foot anchor at (144, 4) measured from its lower left. `WorldRenderer` draws every pose at `0.9f / 270f` tiles per pixel. The source faces right. A negative drawing width mirrors it around the foot anchor when facing left, leaving the shared regions untouched.
 
 The [animation preview](../docs/technician.gif) and [level replay](../docs/technician-level.gif) were rendered using a temporary libGDX preview. The level replay uses the existing mechanics map, physics and HUD. The landing at the exit is a visual transition after the score freezes.

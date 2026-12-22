@@ -37,7 +37,7 @@ final class GameWorld implements GameObject.Contacts {
     private Player player;
     private int lives;
     private boolean hasKey;
-    private boolean finished;
+    private LevelMap.Cell reachedExit;
     private boolean damaged;
     private double elapsed;
     private int ticks;
@@ -66,7 +66,7 @@ final class GameWorld implements GameObject.Contacts {
         shield = false;
         lives = 3;
         hasKey = false;
-        finished = false;
+        reachedExit = null;
         damaged = false;
         spawnPlayer();
         tiles.clear();
@@ -127,9 +127,9 @@ final class GameWorld implements GameObject.Contacts {
         }
         for (Trigger trigger : triggers) {
             trigger.checkContact(player, this);
-            if (finished || damaged) break;
+            if (finished() || damaged) break;
         }
-        if (!finished && !damaged) {
+        if (!finished() && !damaged) {
             for (Enemy enemy : enemies) {
                 enemy.update(level, player);
                 enemy.checkContact(player, this);
@@ -172,9 +172,9 @@ final class GameWorld implements GameObject.Contacts {
 
     /** Allows an immediate finish on maps that have no key marker. */
     @Override
-    public void tryExit() {
+    public void tryExit(LevelMap.Cell exit) {
         if (!exitOpen()) return;
-        finished = true;
+        reachedExit = exit;
         events.emit(GameEvent.LEVEL_COMPLETED);
     }
 
@@ -222,12 +222,12 @@ final class GameWorld implements GameObject.Contacts {
 
     /** Reports whether the courier is in the bright part of a respawn blink. */
     boolean playerVisible() {
-        return finished || protection.visible();
+        return finished() || protection.visible();
     }
 
     /** Reports whether the simulation accepts another step. */
     boolean running() {
-        return lives > 0 && !finished;
+        return lives > 0 && !finished();
     }
 
     /** Returns the remaining number of lives. */
@@ -277,6 +277,11 @@ final class GameWorld implements GameObject.Contacts {
 
     /** Reports whether the open exit was reached. */
     boolean finished() {
-        return finished;
+        return reachedExit != null;
+    }
+
+    /** Returns the actual flag touched on a map with one or more exits. */
+    LevelMap.Cell reachedExit() {
+        return reachedExit;
     }
 }

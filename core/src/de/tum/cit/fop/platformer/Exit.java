@@ -17,6 +17,6 @@ final class Exit extends Trigger {
     /** Lets the world decide whether the relay is online. */
     @Override
     void onPlayerContact(Contacts world) {
-        world.tryExit();
+        world.tryExit(spawn);
     }
 }

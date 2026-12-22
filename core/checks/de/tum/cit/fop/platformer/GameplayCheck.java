@@ -152,6 +152,7 @@ public final class GameplayCheck implements GameWorld.Controls {
         checkGameOver(actors);
         System.out.println("Passed: rooftop, test-actors, events, restart and 30/60/120/144/240 FPS");
         MechanicsCheck.verify(load("test-mechanics"));
+        PlayerAnimationCheck.verify(rooftop);
         RouteCheck.verifySeeds(1000);
     }
 }
