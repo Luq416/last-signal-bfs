@@ -51,9 +51,22 @@ final class GameSettings {
             if (!volume.isLong() || volume.asLong() < 0 || volume.asLong() > 100) throw new IllegalArgumentException();
         }
         JsonValue rows = root.get("keys");
-        if (!rows.isArray() || rows.size != data.keys.length) throw new IllegalArgumentException();
+        if (!rows.isArray() || rows.size < Control.STRIKE.ordinal() || rows.size > data.keys.length) {
+            throw new IllegalArgumentException();
+        }
         boolean[] taken = new boolean[Keys.MAX_KEYCODE + 1];
         for (Control action : Control.values()) {
+            // Append new actions without overwriting existing bindings.
+            if (action.ordinal() == rows.size) {
+                int key = action.defaults()[0];
+                if (taken[key]) {
+                    key = Keys.A;
+                    while (taken[key]) key++;
+                }
+                JsonValue extra = new JsonValue(JsonValue.ValueType.array);
+                extra.addChild(new JsonValue((long) key));
+                rows.addChild(extra);
+            }
             JsonValue row = rows.get(action.ordinal());
             if (!row.isArray() || row.size != keys(action).length) throw new IllegalArgumentException();
             for (JsonValue slot : row) {

@@ -7,6 +7,9 @@ abstract class GameObject {
         /** Draws one terrain cell, including decorative pieces. */
         void tile(Sprite sprite, int x, int y);
 
+        /** Draws interactive equipment with its current animation state. */
+        default void device(int id, double x, double y, float state) { }
+
         /** Draws a character frame centered over the feet. */
         void actor(Sprite sprite, boolean right, double centerX, double feetY);
 
@@ -21,6 +24,9 @@ abstract class GameObject {
 
         /** Applies one collectible and reports whether it was consumed. */
         boolean collect(Pickup.Kind kind);
+
+        /** Adds a permanent find once. */
+        void unlock(Reward reward);
 
         /** Attempts to finish at the touched flag using the current key state. */
         void tryExit(LevelMap.Cell exit);

@@ -1,5 +1,7 @@
 package de.tum.cit.fop.platformer;
 
+import java.util.Set;
+
 /** Handles jumps, ledge grace and short, collision-limited bursts of horizontal speed. */
 final class Player extends Actor {
     private final PlayerAnimator animator = new PlayerAnimator();
@@ -16,6 +18,15 @@ final class Player extends Actor {
     private int dashDirection;
     private int dashRemaining;
     private int cooldown;
+    private boolean doubleJump;
+    private boolean airJumpUsed;
+    private boolean longDash;
+
+    /** Applies acquired upgrades without refilling an already spent air jump. */
+    void equip(Set<Reward> rewards) {
+        doubleJump = rewards.contains(Reward.DOUBLE_JUMP);
+        longDash = rewards.contains(Reward.LONG_DASH);
+    }
 
     /** Creates a right-facing technician with no buffered input. */
     Player(LevelMap level, LevelMap.Cell cell) {
@@ -29,7 +40,7 @@ final class Player extends Actor {
         dropPending |= drop;
         if (dash && cooldown == 0) {
             dashDirection = direction == 0 ? facing() : direction;
-            dashRemaining = DASH_DURATION;
+            dashRemaining = longDash ? DASH_DURATION * 3 / 2 : DASH_DURATION;
             cooldown = DASH_COOLDOWN;
             events.emit(GameEvent.DASHED);
         }
@@ -48,8 +59,11 @@ final class Player extends Actor {
     /** Applies the burst or running multiplier without changing jump or gravity rules. */
     void update(LevelMap level, GameEvents events, boolean boosted) {
         boolean wasGrounded = body.grounded;
-        boolean jump = jumpBuffer > 0 && (wasGrounded || coyoteSteps > 0);
+        if (wasGrounded) airJumpUsed = false;
+        boolean groundJump = wasGrounded || coyoteSteps > 0;
+        boolean jump = jumpBuffer > 0 && (groundJump || (doubleJump && !airJumpUsed));
         if (jump) {
+            if (!groundJump) airJumpUsed = true;
             body.startJump();
             events.emit(GameEvent.JUMPED);
             jumpBuffer = 0;
@@ -60,7 +74,7 @@ final class Player extends Actor {
         double factor = dashing() ? DASH_FACTOR : boosted ? SPEED_FACTOR : 1;
         boolean moved = move(level, heading * factor, dropPending && !jump);
         face(moved ? heading : 0);
-        animator.step(body, wasGrounded, moved, dashing(), factor);
+        animator.step(body, wasGrounded, moved && heading != 0, dashing(), factor);
         if (dashing()) dashRemaining = body.blocked ? 0 : dashRemaining - 1;
         if (cooldown > 0) cooldown--;
 

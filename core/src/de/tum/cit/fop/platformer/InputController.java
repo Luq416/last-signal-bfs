@@ -11,6 +11,8 @@ final class InputController extends InputAdapter implements GameWorld.Controls {
     private boolean jumpPending;
     private boolean dropPending;
     private boolean dashPending;
+    private boolean strikePending;
+    private boolean usePending;
     private int direction;
 
     /** Uses the live profile even after rebinding in the pause menu. */
@@ -32,6 +34,8 @@ final class InputController extends InputAdapter implements GameWorld.Controls {
             case JUMP -> jumpPending = true;
             case DROP -> dropPending = true;
             case DASH -> dashPending = true;
+            case STRIKE -> strikePending = true;
+            case USE -> usePending = true;
             default -> { }
         }
         return true;
@@ -47,7 +51,7 @@ final class InputController extends InputAdapter implements GameWorld.Controls {
     /** Discards unconsumed key edges when leaving play. */
     void clear() {
         direction = 0;
-        jumpPending = dropPending = dashPending = false;
+        jumpPending = dropPending = dashPending = strikePending = usePending = false;
     }
 
     /** Samples held directions once for every rendered frame. */
@@ -80,6 +84,22 @@ final class InputController extends InputAdapter implements GameWorld.Controls {
     public boolean takeDrop() {
         boolean pressed = dropPending;
         dropPending = false;
+        return pressed;
+    }
+
+    /** Consumes one switch press at the next simulation step. */
+    @Override
+    public boolean takeUse() {
+        boolean pressed = usePending;
+        usePending = false;
+        return pressed;
+    }
+
+    /** Consumes one tool strike without auto-repeating across physics ticks. */
+    @Override
+    public boolean takeStrike() {
+        boolean pressed = strikePending;
+        strikePending = false;
         return pressed;
     }
 

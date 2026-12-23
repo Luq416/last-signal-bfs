@@ -25,7 +25,7 @@ public final class LevelTool {
             write(result.map(), Path.of(args[2]));
         } else if (args.length == 2 && args[0].equals("check")) {
             try (var reader = Files.newBufferedReader(Path.of(args[1]))) {
-                System.out.println("Static terrain only. Enemy and live wire timing are not simulated.");
+                System.out.println("Static terrain only. No timing, moving decks, destruction, gate opening or switch logic.");
                 LevelChecker.Result check = LevelChecker.check(LevelMap.read(reader));
                 if (!check.reachable()) throw new IllegalArgumentException(check.message());
                 System.out.println(check.message() + " in " + check.route().size() + " moves.");

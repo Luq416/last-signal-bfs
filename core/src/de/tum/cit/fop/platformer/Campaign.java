@@ -40,12 +40,15 @@ enum Campaign {
     String hint(double x, boolean hasKey, String jump, String drop, String dash) {
         return switch (this) {
             case FIRST_LIGHT -> {
-                if (x < 10) yield jump + " to jump. Follow the gold signal fragments.";
+                if (x < 4) yield "Chest behind you. " + jump + " to jump.";
+                if (x < 8) yield drop + " through boards. Face left at the pink X.";
+                if (x >= 20 && x < 25) yield "Three fragments open the archive below.";
                 if (!hasKey) yield "Jump onto the planks for the relay key.";
                 if (x < 21) yield drop + " drops through planks. The flag is now open.";
                 yield "Climb to the flag. The arrow boosts your speed.";
             }
-            case SWITCHYARD -> x < 13 ? "Stay on the bridge. Watch the blue bot turn."
+            case SWITCHYARD -> x < 5 ? "Chest on the left. Blue decks lead to a bonus."
+                    : x < 13 ? "Stay on the bridge or try the lift above."
                     : x < 22 ? "Hearts restore a life. Jump over the spikes."
                     : x < 28 ? "Wait for the patrol to turn, then jump."
                     : !hasKey ? "The relay key is on the raised planks." : "Clear the double spikes.";

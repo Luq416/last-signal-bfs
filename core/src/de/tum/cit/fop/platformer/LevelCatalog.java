@@ -9,6 +9,7 @@ import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import java.util.TreeMap;
@@ -44,7 +45,8 @@ final class LevelCatalog {
 
     /** Refreshes saved runs and loose maps, falling back to the packaged course index in a jar. */
     List<Level> custom() {
-        var levels = new TreeMap<String, Level>();
+        var levels = new TreeMap<String, Level>(
+                Comparator.comparing((String path) -> path.startsWith("generated/")).thenComparing(path -> path));
         var index = Gdx.files.internal("worlds/index.txt");
         if (index.exists()) {
             for (String name : index.readString("UTF-8").lines().toList()) {

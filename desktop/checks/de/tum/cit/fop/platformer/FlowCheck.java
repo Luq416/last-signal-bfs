@@ -95,6 +95,16 @@ public final class FlowCheck extends ApplicationAdapter {
         var progress = Gdx.files.local("progress.json");
         progress.writeString("999", false);
         require(!new CampaignProgress(progress).available(1), "Damaged progress unlocked the city");
+        progress.writeString("3", false);
+        var legacy = new CampaignProgress(progress);
+        require(legacy.completed() == 3 && legacy.rewards.isEmpty(), "Legacy save");
+        var oldKeys = Gdx.files.local("legacy.json");
+        oldKeys.writeString("{music:30,effects:45,fullscreen:false,keys:[[29,21],[32,22],[34,51,19],"
+                + "[47,20],[59,60],[46],[111],[70],[69]]}", false);
+        var migrated = new GameSettings(oldKeys);
+        require(migrated.notice().isEmpty() && migrated.action(Keys.F) == Control.JUMP
+                && migrated.keys(Control.STRIKE)[0] != Keys.F && migrated.action(Keys.E) == Control.USE,
+                "Preserve legacy key bindings");
         progress.writeString("0", false);
         var example = Gdx.files.local("generated-worlds/training-copy.properties");
         example.writeString("0,0=0\n1,0=0\n2,0=0\n0,1=2\n1,1=6\n2,1=3\n", false);
@@ -372,10 +382,72 @@ public final class FlowCheck extends ApplicationAdapter {
         require(game.session.level.index() == 4 && game.getScreen() == game.session, "Locked after completion");
         game.progress.finish(0);
         require(game.progress.completed() == 5, "Replay took away progress");
+        game.levels.open(LevelCatalog.story(0));
+        for (int i = 0; i < 20; i++) game.session.world.step(-1, false, false);
+        game.levels.open(LevelCatalog.story(1));
+        for (int i = 0; i < 20; i++) game.session.world.step(-1, false, false);
+        var profile = new CampaignProgress(Gdx.files.local("progress.json"));
+        require(profile.completed() == 5 && profile.rewards.contains(Reward.DOUBLE_JUMP)
+                && profile.rewards.contains(Reward.LONG_DASH), "Chest save across relays");
+        extensions();
         require(heard.equals(Set.of("jump.ogg", "hurt.ogg", "coin.ogg", "key.ogg", "door.ogg", "powerup.ogg",
                 "click.ogg", "win.ogg", "gameover.ogg")), "Effect coverage " + heard);
         System.out.println("Passed: calls to all nine sound effects");
         System.out.println("Passed: freeze, menus, bindings, camera, results and 50 cycles with " + textures + " textures");
+    }
+
+    /** Loads the packaged examples through the player-facing list. */
+    private GameWorld example(String name) {
+        var entry = game.levels.custom().stream().filter(level -> level.name().equals(name)).findFirst().orElseThrow();
+        game.levels.open(entry);
+        capture(name);
+        return game.session.world;
+    }
+
+    /** Exercises both new key bindings and verifies collectible persistence on a custom run. */
+    private void extensions() {
+        GameWorld world = example("lift-yard");
+        for (int i = 0; i < 140; i++) world.step(i < 96 ? 1 : 0, i == 0, false);
+        capture("riding");
+        example("workshop");
+        world = example("fault-line");
+        ExtensionCheck.walk(world, 5);
+        for (int i = 0; i < 45; i++) world.step(0, false, false);
+        capture("cracking");
+        key(Keys.R);
+        for (int i = 0; i < 220; i++) world.step(1, false, false);
+        key(Keys.F);
+        game.session.render(1f / 60);
+        ExtensionCheck.walk(world, 12);
+        world = example("archives");
+        ExtensionCheck.walk(world, 5);
+        for (int i = 0; i < 100; i++) world.step(0, false, i == 0);
+        world.step(-1, false, false);
+        key(Keys.F);
+        game.session.render(1f / 60);
+        capture("badge");
+        ExtensionCheck.walk(world, 2);
+        ExtensionCheck.walk(world, 5);
+        for (int i = 0; i < 100; i++) world.step(0, i == 0, false);
+        ExtensionCheck.walk(world, 15);
+        for (int i = 0; i < 100; i++) world.step(0, false, i == 0);
+        capture("tape");
+        ExtensionCheck.walk(world, 20);
+        var now = new CampaignProgress(Gdx.files.local("progress.json"));
+        require(now.completed() == 5 && now.rewards.size() == 4, "Persistent collection");
+        world = example("power-room");
+        for (int column : new int[]{11, 4, 8}) {
+            if (column == 8) {
+                for (int i = 0; i < 100; i++) world.step(1, i == 0, false);
+            } else {
+                ExtensionCheck.walk(world, column);
+            }
+            key(Keys.E);
+            game.session.render(1f / 60);
+        }
+        require(world.exitOpen(), "Use key did not restore power");
+        capture("powered");
+        System.out.println("Passed: legacy saves, extended controls, all four finds and power room");
     }
 
     /** Verifies that all borrowed streams were disposed on shutdown. */

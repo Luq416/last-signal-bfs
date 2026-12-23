@@ -30,6 +30,7 @@ final class AudioManager {
         effects.put(GameEvent.LIFE_LOST, assets.sound("hurt"));
         effects.put(GameEvent.KEY_COLLECTED, assets.sound("key"));
         effects.put(GameEvent.DOOR_OPENED, assets.sound("door"));
+        effects.put(GameEvent.PANEL_OPENED, effects.get(GameEvent.DOOR_OPENED));
         effects.put(GameEvent.POWER_UP, assets.sound("powerup"));
         effects.put(GameEvent.FRAGMENT_COLLECTED, assets.sound("coin"));
         effects.put(GameEvent.SHIELD_BROKEN, assets.sound("click"));

@@ -66,7 +66,7 @@ Both sheets use zero-based `(column, row)` coordinates from the top left. Level 
 | **Spikes Trap (`4`)** | (8, 3) | `tile_0068` | Floor spikes in the lower half of the tile |
 | **Golden Key (`6`)** | (7, 1) | `tile_0027` | Collectible key to unlock the exit |
 | **Platform (`7`)** | (6, 7) | `tile_0146` | One-way wooden plank |
-| **Lock Block** | (8, 1) | `tile_0028` | Covers the flag base until a key is collected |
+| **Lock Block** | (8, 1) | `tile_0028` | Covers the flag base until all key and power conditions are met |
 | **Live wire (`10`)** | (11, 4) | `tile_0091` | Horizontal cable with a phase strip, warning sparks and electric arc drawn by libGDX |
 | **Heart (`11`)** | (4, 2) | `tile_0044` | Full heart |
 | **Speed (`12`)** | (8, 4) | `tile_0088` | Right-pointing arrow |
@@ -77,6 +77,12 @@ Both sheets use zero-based `(column, row)` coordinates from the top left. Level 
 The enlarged sheet shows a complete orange cap and lower outline on row 2, the open-bottom surface on row 3, continuous fill on row 6 and the underside on row 7. WallTiles chooses columns 0, 1, 2 and 3 for isolated, left, middle and right cells. Only other ID 0 cells connect. This has no effect on collision, border crates or one-way planks.
 
 The extra door and flag pieces draw behind actors. Only the base cells define the spawn and exit.
+
+### Interactive equipment (IDs 15–27)
+
+[DeviceRenderer](../core/src/de/tum/cit/fop/platformer/DeviceRenderer.java) uses the existing skin pixel in a 16-unit grid. Cyan rails carry paired direction marks. Gold warning plates turn orange and split along a growing crack. Magenta panels carry a white X. Chest chevrons point up for an air jump or forward for a longer dash. The archive shutter has three lamps. A ribbon badge and a cassette occupy separate stands. Numbered switch cabinets use Roman numerals and amber or green lights. The reset cabinet has a red R. Hidden rooms reuse the normal wall art until opened.
+
+The door effect also plays for access panels and archive shutters. Chests and archive finds reuse the power-up effect. No new external textures or sound files are required.
 
 ---
 

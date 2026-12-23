@@ -16,6 +16,7 @@ final class WorldRenderer implements GameObject.Painter {
     private final LevelMap level;
     private final Texture pixel;
     private final PlayerEffects effects;
+    private final DeviceRenderer devices;
 
     /** Borrows screen textures and application rendering resources. */
     WorldRenderer(PlatformerGame game, GameAssets assets, LevelMap level, GameEvents events) {
@@ -26,6 +27,7 @@ final class WorldRenderer implements GameObject.Painter {
         ui = game.ui;
         pixel = game.getSkin().get("white", Texture.class);
         effects = new PlayerEffects(batch, pixel, events);
+        devices = new DeviceRenderer(batch, pixel);
     }
 
     /** Applies player-requested changes to the world scale. */
@@ -50,6 +52,8 @@ final class WorldRenderer implements GameObject.Painter {
             if (tile instanceof Exit && !world.exitOpen()) tile(Sprite.LOCK, tile.spawn.x(), tile.spawn.y());
             if (tile instanceof Wire wire) drawWire(wire);
         }
+        for (MovingPlatform deck : world.decks()) deck.draw(this, alpha);
+        world.drawCovers(this);
         for (Enemy enemy : world.enemies()) {
             enemy.draw(this, alpha);
             if (enemy instanceof AttackEnemy sentry && sentry.alerted()) {
@@ -58,6 +62,12 @@ final class WorldRenderer implements GameObject.Painter {
         }
         effects.draw(this, world, alpha, delta);
         batch.end();
+    }
+
+    /** Renders the field equipment using the shared white texture. */
+    @Override
+    public void device(int id, double x, double y, float state) {
+        devices.draw(id, (float) x, (float) y, state);
     }
 
     /** Marks a detected player even if the sentry cannot cross the gap. */

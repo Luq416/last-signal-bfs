@@ -12,10 +12,14 @@ final class Hud {
     private final List<LevelMap.Tile> targets;
     private final int fragments;
     private final Campaign site;
+    private final boolean hasPanels;
+    private final boolean archive;
 
     /** Stores only markers that can become navigation targets. */
     Hud(PlatformerGame game, LevelMap map, Campaign site) {
         this.site = site;
+        hasPanels = map.count(LevelMap.WEAK_WALL) > 0;
+        archive = map.count(LevelMap.SIGNAL_GATE) > 0;
         ui = game.ui;
         keys = game.settings;
         targets = map.tiles().stream().filter(t -> t.id() == LevelMap.KEY || t.id() == LevelMap.EXIT).toList();
@@ -50,11 +54,16 @@ final class Hud {
         ui.center(clock(world.seconds()), x + 371, y, 90, 15, ICE);
         ui.center("Score  " + world.score(), x + 471, y, 160, 14, GOLD);
         int cd = world.player().cooldown();
-        ui.center(cd == 0 ? "Dash ready" : "Dash  " + countdown(cd), x + 648, y + 3, 134, 13, ICE);
+        String dash = world.owns(Reward.LONG_DASH) ? "Long dash" : "Dash ready";
+        ui.center(cd == 0 ? dash : "Dash  " + countdown(cd), x + 648, y + 3, 134, 13, ICE);
         ui.box(x + 650, y - 13, 130, 4, ROW);
         ui.box(x + 650, y - 13, 130 * (1f - (float) cd / Player.DASH_COOLDOWN), 4, MINT);
-        arrow(world, x + 830, y);
-        ui.center(world.exitOpen() ? "EXIT" : "KEY", x + 850, y, 86, 14, MINT);
+        if (!world.circuit().powered()) {
+            ui.center("Power  " + world.circuit().progress(), x + 800, y, 146, 14, GOLD);
+        } else {
+            arrow(world, x + 830, y);
+            ui.center(world.exitOpen() ? "EXIT" : "KEY", x + 850, y, 86, 14, MINT);
+        }
         if (world.speedSteps() > 0) {
             ui.box(14, top - 101, 154, 38, INK, 0.9f);
             ui.icon(Sprite.SPEED, 20, top - 98, 32);
@@ -66,7 +75,7 @@ final class Hud {
             ui.icon(Sprite.SHIELD, left + 6, top - 98, 32);
             ui.center("Shield x1", left + 36, top - 82, 98, 12, ICE);
         }
-        if (world.needsKeyHint()) {
+        if (world.needsKeyHint() && world.circuit().powered()) {
             ui.box(x + 377, top - 130, 206, 56, INK);
             ui.icon(Sprite.KEY, x + 388, top - 118, 32);
             ui.batch.setColor(GOLD);
@@ -80,13 +89,42 @@ final class Hud {
             ui.label(site.label(), left + 12, top - 82, 137, 11, MINT, Align.left);
             ui.label(hint, left + 152, top - 82, 459, 11, ICE, Align.left);
         }
+        if (world.circuit().present()) drawCircuit(world, w, top);
+        if (archive) {
+            String gate = world.fragments() >= SignalGate.REQUIRED ? "Open" : world.fragments() + "/3";
+            String finds = (world.owns(Reward.BADGE) ? "Badge" : "-----")
+                    + "   " + (world.owns(Reward.TAPE) ? "Tape" : "----");
+            ui.box(14, top - 136, 298, 30, INK, 0.94f);
+            ui.center("Archive  " + gate + "    /    " + finds, 18, top - 121, 290, 12, GOLD);
+        }
+        if (!world.notice().isEmpty()) {
+            ui.box(w / 2 - 200, 47, 400, 34, INK, 0.96f);
+            ui.center(world.notice(), w / 2 - 194, 64, 388, 13, GOLD);
+        }
         ui.box(0, 0, w, 37, INK, 0.92f);
         String hints = keys.hint(LEFT) + "/" + keys.hint(RIGHT) + " move     " + keys.hint(JUMP)
-                + " jump     " + keys.hint(DROP) + " drop     " + keys.hint(DASH) + " dash     "
+                + (world.owns(Reward.DOUBLE_JUMP) ? " jump x2     " : " jump     ")
+                + keys.hint(DROP) + " drop     " + keys.hint(DASH) + " dash     "
+                + (hasPanels ? keys.hint(STRIKE) + " break wall     " : "")
                 + keys.hint(RETRY) + " retry     " + keys.hint(ZOOM_IN) + "/" + keys.hint(ZOOM_OUT)
                 + " zoom     " + keys.hint(PAUSE) + " pause";
         ui.label(hints, 8, 19, w - 16, Math.min(12f, (w - 20) / hints.length()), MUTED, Align.center);
         ui.end();
+    }
+
+    /** Gives the ordering clue and identifies the console even when the player covers it. */
+    private void drawCircuit(GameWorld world, float w, float top) {
+        PowerCircuit circuit = world.circuit();
+        PowerSwitch station = circuit.at(world.player());
+        String action = "Stand at a switch";
+        if (station != null) {
+            action = station.id == LevelMap.RESET ? "Reset circuit"
+                    : "Switch " + (station.id - LevelMap.SWITCH_ONE + 1);
+        }
+        String clue = circuit.powered() ? "Power online" : "II before I. Save III for last.";
+        ui.box(w / 2 - 313, top - 102, 626, 38, INK, 0.96f);
+        ui.center(clue, w / 2 - 308, top - 83, 355, 13, MINT);
+        ui.center("[" + keys.hint(USE) + "]  " + action, w / 2 + 47, top - 83, 260, 13, GOLD);
     }
 
     /** Chooses the nearest eligible key or flag and rotates the pointer toward its center. */

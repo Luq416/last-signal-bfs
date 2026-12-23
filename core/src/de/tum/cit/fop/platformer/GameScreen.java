@@ -23,7 +23,7 @@ final class GameScreen extends ScreenAdapter {
         GameEvents events = new GameEvents();
         events.listen(game.audio::playEffect);
         input = new InputController(this, game.settings);
-        world = new GameWorld(map, events);
+        world = new GameWorld(map, events, game.progress.rewards, game.progress::save);
         renderer = new WorldRenderer(game, game.shared, map, events);
         hud = new Hud(game, map, level.index() < 0 ? null : Campaign.values()[level.index()]);
     }

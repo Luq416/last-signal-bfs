@@ -48,8 +48,8 @@ final class LevelToolCheck {
 
     /** Verifies each course ID, row inversion, empty cells and source line numbers. */
     private static void drawing() {
-        LevelMap map = map("\uFEFF#|SE^PK=AJ~+>O*", ".  ");
-        for (int id = 0; id <= FRAGMENT; id++) {
+        LevelMap map = map("\uFEFF#|SE^PK=AJ~+>O*HVCXBDGMT123R", ".  ");
+        for (int id = 0; id <= RESET; id++) {
             if (map.idAt(id, 1) != id || map.idAt(id, 0) != EMPTY) throw new AssertionError("ID " + id);
         }
         reject("Line 2, column 3", "S...", "..?E");

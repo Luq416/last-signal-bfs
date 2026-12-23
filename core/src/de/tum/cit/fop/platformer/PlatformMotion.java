@@ -1,5 +1,7 @@
 package de.tum.cit.fop.platformer;
 
+import java.util.List;
+
 /** One physics step, shared by the player and the map generator's jump checks. */
 final class PlatformMotion {
     static final int HZ = 120;
@@ -20,6 +22,7 @@ final class PlatformMotion {
     private int dropSteps;
     private int extraSolid = LevelMap.EMPTY;
     boolean touchedExtraSolid;
+    List<MovingPlatform> decks = List.of();
 
     /** Sets the bottom-left position and initial floor contact. */
     PlatformMotion(double x, double y, boolean grounded) {
@@ -34,6 +37,7 @@ final class PlatformMotion {
         verticalSpeed = source.verticalSpeed;
         dropSteps = source.dropSteps;
         extraSolid = source.extraSolid;
+        decks = source.decks;
     }
 
     /** Applies the shared impulse after the caller authorizes a jump. */
@@ -51,9 +55,20 @@ final class PlatformMotion {
         touchedExtraSolid = false;
         if (jump && grounded) startJump();
         if (drop && grounded && !floorAt(level, cell(y - EPSILON), false)) dropSteps = 24;
+        MovingPlatform ride = null;
+        if (grounded && verticalSpeed <= 0 && dropSteps == 0 && !decks.isEmpty()) {
+            for (MovingPlatform deck : decks) {
+                if (Math.abs(y - deck.top(0)) < EPSILON && deck.under(x, 0)) {
+                    ride = deck;
+                    moveSideways(level, deck.left(1) - deck.left(0));
+                    break;
+                }
+            }
+        }
         moveSideways(level, run * RUN_SPEED * STEP);
         verticalSpeed = Math.max(-MAX_FALL_SPEED, verticalSpeed - GRAVITY * STEP);
         double nextY = y + verticalSpeed * STEP;
+        if (ride != null && ride.under(x, 1)) nextY = Math.min(nextY, ride.top(1));
         grounded = false;
         if (verticalSpeed < 0) {
             int row = cell(nextY - EPSILON);
@@ -67,6 +82,18 @@ final class PlatformMotion {
             if (y + HEIGHT <= row + EPSILON && floorAt(level, row, false)) {
                 nextY = row - HEIGHT;
                 verticalSpeed = 0;
+            }
+        }
+        if (dropSteps == 0 && !decks.isEmpty()) {
+            for (MovingPlatform deck : decks) {
+                double top = deck.top(1);
+                if (y + EPSILON < deck.top(0) || nextY > top || !deck.under(x, 1)) continue;
+                // An overhanging rider may meet a neighboring ceiling. Let the lift pass through.
+                if (top > y && (floorAt(level, cell(top + EPSILON), false)
+                        || floorAt(level, cell(top + HEIGHT - EPSILON), false))) continue;
+                nextY = top;
+                verticalSpeed = 0;
+                grounded = true;
             }
         }
         y = nextY;

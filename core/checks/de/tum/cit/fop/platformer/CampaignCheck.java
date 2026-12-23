@@ -38,6 +38,14 @@ final class CampaignCheck {
             GameWorld world = new GameWorld(map, events);
             if (world.exitOpen()) throw new AssertionError("Unlocked start");
             play(site, world);
+            if (world.owns(Reward.DOUBLE_JUMP) || world.owns(Reward.LONG_DASH)) {
+                throw new AssertionError("Baseline replay picked up an upgrade");
+            }
+            GameWorld upgraded = new GameWorld(map, new GameEvents());
+            upgraded.unlock(Reward.DOUBLE_JUMP);
+            upgraded.unlock(Reward.LONG_DASH);
+            play(site, upgraded);
+            if (upgraded.lives() < world.lives()) throw new AssertionError("Upgrade penalty on " + site);
             if (log.contains(GameEvent.DASHED) != (site == Campaign.SKYBRIDGE || site == Campaign.BEACON)
                     || log.contains(GameEvent.LIFE_LOST) || !log.contains(GameEvent.DOOR_OPENED)
                     || log.indexOf(GameEvent.KEY_COLLECTED) >= log.indexOf(GameEvent.DOOR_OPENED)

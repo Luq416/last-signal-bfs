@@ -12,7 +12,9 @@ enum Control {
     RETRY("Restart", Keys.R),
     PAUSE("Pause", Keys.ESCAPE),
     ZOOM_IN("Zoom in", Keys.EQUALS),
-    ZOOM_OUT("Zoom out", Keys.MINUS);
+    ZOOM_OUT("Zoom out", Keys.MINUS),
+    STRIKE("Break wall", Keys.F),
+    USE("Use switch", Keys.E);
 
     final String label;
     private final int[] defaults;

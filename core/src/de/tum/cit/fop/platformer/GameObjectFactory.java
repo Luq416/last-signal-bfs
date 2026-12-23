@@ -37,6 +37,19 @@ final class GameObjectFactory {
             case LevelMap.SPEED -> new Pickup(cell, Pickup.Kind.SPEED);
             case LevelMap.SHIELD -> new Pickup(cell, Pickup.Kind.SHIELD);
             case LevelMap.FRAGMENT -> new Pickup(cell, Pickup.Kind.FRAGMENT);
+            case LevelMap.SHUTTLE -> new MovingPlatform(level, cell, false);
+            case LevelMap.LIFT -> new MovingPlatform(level, cell, true);
+            case LevelMap.CRUMBLE -> new FragileTile(cell, false);
+            case LevelMap.WEAK_WALL -> new FragileTile(cell, true);
+            case LevelMap.JUMP_CHEST -> new RewardTile(cell, Reward.DOUBLE_JUMP);
+            case LevelMap.DASH_CHEST -> new RewardTile(cell, Reward.LONG_DASH);
+            case LevelMap.SIGNAL_GATE -> new SignalGate(cell);
+            case LevelMap.BADGE -> new RewardTile(cell, Reward.BADGE);
+            case LevelMap.TAPE -> new RewardTile(cell, Reward.TAPE);
+            case LevelMap.SWITCH_ONE -> new PowerSwitch(cell, LevelMap.SWITCH_ONE);
+            case LevelMap.SWITCH_TWO -> new PowerSwitch(cell, LevelMap.SWITCH_TWO);
+            case LevelMap.SWITCH_THREE -> new PowerSwitch(cell, LevelMap.SWITCH_THREE);
+            case LevelMap.RESET -> new PowerSwitch(cell, LevelMap.RESET);
             default -> null;
         };
     }

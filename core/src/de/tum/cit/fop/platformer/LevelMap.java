@@ -6,9 +6,11 @@ import java.io.Writer;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Properties;
+import java.util.Set;
 
 /** The course map format stores one object ID per occupied coordinate. */
 final class LevelMap {
@@ -28,6 +30,19 @@ final class LevelMap {
     static final int SPEED = 12;
     static final int SHIELD = 13;
     static final int FRAGMENT = 14;
+    static final int SHUTTLE = 15;
+    static final int LIFT = 16;
+    static final int CRUMBLE = 17;
+    static final int WEAK_WALL = 18;
+    static final int JUMP_CHEST = 19;
+    static final int DASH_CHEST = 20;
+    static final int SIGNAL_GATE = 21;
+    static final int BADGE = 22;
+    static final int TAPE = 23;
+    static final int SWITCH_ONE = 24;
+    static final int SWITCH_TWO = 25;
+    static final int SWITCH_THREE = 26;
+    static final int RESET = 27;
 
     /** Integer map coordinates measured from the lower left. */
     record Cell(int x, int y) { }
@@ -40,6 +55,20 @@ final class LevelMap {
     private final List<Tile> tiles;
     private final int width;
     private final int height;
+    private final Set<Cell> removed = new HashSet<>();
+
+    /** Shares source markers but isolates collision changes per attempt. */
+    LevelMap(LevelMap original) {
+        cells = original.cells;
+        tiles = original.tiles;
+        width = original.width;
+        height = original.height;
+    }
+
+    /** Disables an obstacle without losing its source marker. */
+    void removeObstacle(Cell cell) {
+        removed.add(cell);
+    }
 
     /** Copies the grid and orders cells by row, then column. */
     LevelMap(Map<Cell, Integer> cells) {
@@ -64,7 +93,7 @@ final class LevelMap {
                 int y = Integer.parseInt(parts[1].trim());
                 int id = Integer.parseInt(properties.getProperty(coordinate).trim());
                 if (x < 0 || y < 0) throw new NumberFormatException();
-                if (id < WALL || id > FRAGMENT) {
+                if (id < WALL || id > RESET) {
                     System.getLogger("Last Signal").log(System.Logger.Level.WARNING,
                             "Skipping unknown object " + id + " at " + coordinate);
                     continue;
@@ -111,7 +140,9 @@ final class LevelMap {
     /** Checks surfaces that block movement from every direction. */
     boolean isSolid(int x, int y) {
         int id = idAt(x, y);
-        return id == WALL || id == BORDER;
+        return id == WALL || id == BORDER
+                || ((id == CRUMBLE || id == WEAK_WALL || id == SIGNAL_GATE)
+                && !removed.contains(new Cell(x, y)));
     }
 
     /** Returns the column count including gaps. */

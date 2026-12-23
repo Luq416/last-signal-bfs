@@ -27,7 +27,7 @@ final class SettingsPanel {
             for (int i = 0; i < keys.length; i++) {
                 int index = i;
                 String label = pending == action && slot == i ? "..." : Control.name(keys[i]);
-                menu.button(label, 274 + i * 95, 393 - action.ordinal() * 37, 89, 29, () -> {
+                menu.button(label, 274 + i * 95, 393 - action.ordinal() * 32, 89, 29, () -> {
                     pending = action;
                     slot = index;
                     menu.notice("Press a key for " + action.label + " or click outside to cancel.");
@@ -97,7 +97,7 @@ final class SettingsPanel {
         ui.label("Select a key to edit", x + 337, y + 446, 220, 11, MINT, Align.right);
         ui.box(x + 579, y + 83, 2, 380, ROW);
         for (Control action : Control.values()) {
-            ui.label(action.label, x + 130, y + 393 - action.ordinal() * 37, 142, 12, ICE, Align.left);
+            ui.label(action.label, x + 130, y + 393 - action.ordinal() * 32, 142, 12, ICE, Align.left);
         }
         for (int i = 0; i < 2; i++) {
             int volume = i == 0 ? options.profile().music : options.profile().effects;

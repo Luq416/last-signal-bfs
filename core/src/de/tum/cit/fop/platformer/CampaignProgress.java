@@ -3,24 +3,38 @@ package de.tum.cit.fop.platformer;
 import com.badlogic.gdx.files.FileHandle;
 import com.badlogic.gdx.utils.Json;
 import com.badlogic.gdx.utils.JsonReader;
+import com.badlogic.gdx.utils.JsonWriter;
+import java.util.EnumSet;
 
-/** Stores the length of the completed prefix separately from key and display preferences. */
+/** Persists relay progress and permanent equipment separately from settings. */
 final class CampaignProgress {
     private final FileHandle file;
     private int completed;
     private String warning = "";
 
-    /** Reads one JSON integer. An invalid file never grants access to later sites. */
+    final EnumSet<Reward> rewards = EnumSet.noneOf(Reward.class);
+
+    /** Stores readable reward names instead of ordinal positions. */
+    private record Save(int completed, Reward[] rewards) { }
+
+    /** Accepts both the original integer save and the expanded profile. */
     CampaignProgress(FileHandle file) {
         this.file = file;
         if (!file.exists()) return;
         try {
             var value = new JsonReader().parse(file.readString("UTF-8"));
-            if (!value.isLong() || value.asLong() < 0 || value.asLong() > Campaign.values().length) {
+            var count = value.isObject() ? value.get("completed") : value;
+            if (!count.isLong() || count.asLong() < 0 || count.asLong() > Campaign.values().length) {
                 throw new IllegalArgumentException();
             }
-            completed = value.asInt();
+            if (value.isObject()) {
+                var names = value.get("rewards");
+                if (!names.isArray()) throw new IllegalArgumentException();
+                for (var name : names) rewards.add(Reward.valueOf(name.asString()));
+            }
+            completed = count.asInt();
         } catch (RuntimeException error) {
+            rewards.clear();
             warning = "Progress unreadable. Starting with the first relay.";
         }
     }
@@ -39,8 +53,15 @@ final class CampaignProgress {
     void finish(int index) {
         if (!available(index)) return;
         completed = Math.max(completed, index + 1);
+        save();
+    }
+
+    /** Writes both kinds of progress whenever either changes. */
+    void save() {
         try {
-            file.writeString(new Json().toJson(completed, Integer.class), false, "UTF-8");
+            Json json = new Json(JsonWriter.OutputType.json);
+            json.setUsePrototypes(false);
+            file.writeString(json.toJson(new Save(completed, rewards.toArray(Reward[]::new))), false, "UTF-8");
             warning = "";
         } catch (RuntimeException error) {
             warning = "Progress could not be saved. Relays stay open this session.";

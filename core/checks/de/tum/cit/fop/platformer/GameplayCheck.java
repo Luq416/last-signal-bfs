@@ -174,6 +174,7 @@ public final class GameplayCheck implements GameWorld.Controls {
         PlayerAnimationCheck.verify(rooftop);
         LevelToolCheck.verify(rooftop, actors, load("test-mechanics"));
         checkImport();
+        ExtensionCheck.verify();
         CampaignCheck.verify();
         RouteCheck.verifySeeds(1000);
     }

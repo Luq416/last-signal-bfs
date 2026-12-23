@@ -30,6 +30,8 @@ java -jar desktop/build/libs/last-signal.jar
 | 跳跃 | 空格、W 或 ↑ | 从地面起跳，能从下方穿过木板 |
 | 下穿 | S 或 ↓ | 站在单向木板上按一次下落，实心屋面不可穿过 |
 | 冲刺 | 左右 Shift 任一键 | 沿输入方向或当前朝向冲刺。按住方向，在边缘同时按跳跃和冲刺可过长缺口 |
+| 破墙 | F | 面向粉色 X 墙，贴近后按一次。冲刺仍会被墙挡住 |
+| 操作开关 | E | 站在编号柜或红色复位台前按一次。路过时不会误触 |
 | 缩放 | 鼠标滚轮或 = / - | 放大或缩小场景，HUD 保留在屏幕上 |
 | 重玩 | R | 重置当前关的生命、拾取物、计时和敌人 |
 | 暂停 | Esc 或窗口失焦 | 冻结整局。Continue 继续，Restart 重开，Main menu 回主菜单 |
@@ -59,7 +61,7 @@ java -jar desktop/build/libs/last-signal.jar
 
 **[结局](docs/screens/victory.png)**　Jo 终于能广播“东侧楼梯畅通，跟着灯光走！”Kit 听见整座城市的回应。塔身和居民楼的窗户重新亮起，塔顶向外发出信号波。回到[主菜单](docs/screens/restored.png)也能看到这座亮塔。
 
-已完成的关数单独保存在工作目录的 `progress.json`。只允许顺序解锁。重玩、失败、新游戏和恢复默认键位都不会倒退。损坏的进度文件会触发提示并回到第一关可玩。**Continue** 保留本次运行中尚未结束的一局，开始别的地图会替换它。关闭程序后不会恢复关内位置。
+已完成的关数、永久能力和收藏品一起保存在工作目录的 `progress.json`。只允许顺序解锁。重玩、失败、新游戏和恢复默认键位都不会倒退。损坏的进度文件会触发提示并回到第一关可玩。**Continue** 保留本次运行中尚未结束的一局，开始别的地图会替换它。关闭程序后不会恢复关内位置。
 
 ## 自定义关卡
 
@@ -68,6 +70,29 @@ java -jar desktop/build/libs/last-signal.jar
 - 直接选择 [rooftop](assets/worlds/rooftop.properties)、`assets/worlds/` 或工作目录 `worlds/` 下的其他地图，以及 `generated-worlds/` 里已有的地图。JAR 内置地图通过打包时生成的 `worlds/index.txt` 发现。正式关文件名保留给主线。旧测试地图已移到 `core/checks/worlds/`，不打入游戏包。
 - **Open .properties** 导入其他路径的课程地图。导入失败显示错误并保留原来暂停的关卡。外部地图和生成地图均为单关，通关不会改变主线解锁进度。
 - **New EASY / NORMAL / HARD** 生成、验证、保存再读回一张地图。文件名为 `bfs-难度-无符号种子.properties`。同一版本用相同种子和难度可以复现。
+
+## 阶段 5 试玩指南
+
+从 **Select level → Custom levels** 直接选择下表的单关。五张图随桌面 JAR 打包，可用 More 翻页。主线前两关也有可选支路，跳过所有宝箱和密室仍能完成五关。
+
+| 单关 | 试玩方法与预期现象 |
+| --- | --- |
+| [lift-yard](assets/worlds/lift-yard.properties) | 出门向右跳到蓝色双箭头平台，松开方向键看脚底贴住台面。到右端走上屋面，等升降台接近最低点时跳上去，再从高处跳向旗杆。S 可以下穿。[乘坐画面](docs/screens/riding.png) |
+| [fault-line](assets/worlds/fault-line.properties) | 在黄色板上等约 0.75 秒，观察裂纹变长，板子塌落。R 重开后跑过三块板，贴住粉色 X 墙按 F 打开通道。[开裂画面](docs/screens/cracking.png) |
+| [workshop](assets/worlds/workshop.properties) | 接触两个金色宝箱。按一次跳跃，在上升接近顶点时再按一次。落地前无法连续三跳。按 Shift 看长冲刺，重开后两只箱子保持打开。 |
+| [archives](assets/worlds/archives.properties) | 第一处木板按 S，向左贴墙按 F，拿[维修徽章](docs/screens/badge.png)。回到木板正下方跳出。集齐 3 枚碎片，第二处木板按 S，向右通过绿灯门拿[应急录音带](docs/screens/tape.png)。少拿一枚时可以跳回去补。 |
+| [power-room](assets/worlds/power-room.properties) | 独立配电关。[查看线索](docs/screens/power-room.png)，站到开关前按 E。按错会断电，红色 R 柜前按 E 只复位电路，键盘 R 重开整关。通电后走到右侧旗杆。[供电完成](docs/screens/powered.png) |
+
+<details>
+<summary>配电关解法</summary>
+
+右侧的 **Ⅱ** 先接通，返回左侧接 **Ⅰ**，从下方向上跳到中间木板，接 **Ⅲ**。灯条逐个变绿，Power 变成 EXIT，旗杆的锁消失。关内没有钥匙、伤害或有限消耗品，复位时地板和上层木板始终保留。
+
+</details>
+
+**主线支路**　First light 出生点左边有二段跳宝箱。第一枚碎片下方是徽章通道，第三枚下方是录音带通道。第二枚在第一段凸起屋面上空。Switchyard 出生点左边有长冲刺宝箱，桥上方可搭横移台和升降台去拿黄色塌落板上的额外碎片。下层保留原通关路线。
+
+**永久进度**　宝箱和两件藏品接触即保存，主线、独立关与导入图共用同一份收藏。重复拾取不叠加，死亡、R、New game 和恢复设置都会保留。独立关不能解锁主线关数。旧版整数进度会在下次保存时升级为带 `completed` 和 `rewards` 的对象。旧版九行动作设置会补齐新键，若 F 或 E 已绑定则保留原动作并为新动作分配空闲字母，以 Settings 显示为准。
 
 ## 规则和地图编号
 
@@ -78,7 +103,7 @@ java -jar desktop/build/libs/last-signal.jar
 | 0 | 墙 | 实心屋面，按四邻选图。 |
 | 1 | 边界 | 独占贴图，阻挡角色。 |
 | 2 | 入口 | 重生点在门底部。 |
-| 3 | 出口 | 有钥匙的地图先显示锁块。碰到时提示“需要钥匙”，取得任意一把钥匙后移除所有锁块，播放一次 `door.ogg`。没有钥匙的地图一开始就能通关。 |
+| 3 | 出口 | 有钥匙标记时需任意一把钥匙，有编号开关时需恢复供电。两者同时存在时都要完成，均无则直接开放。开门时播放一次 `door.ogg`。 |
 | 4 | 地刺 | 下部红色尖刺接触扣命或破盾。 |
 | 5 | 巡逻敌人 | 蓝色小怪以玩家基础速度的一半行走，碰墙、边界或缺口转向，两边都走不了就等待。 |
 | 6 | 中继钥匙 | 金色钥匙，触碰后开锁。 |
@@ -90,10 +115,18 @@ java -jar desktop/build/libs/last-signal.jar
 | 12 | 加速 | 箭头使跑速提高到 1.5 倍，持续 5 秒，再拾取刷新时长。 |
 | 13 | 护盾 | 蓝色盾牌抵挡一次地刺、电线或敌人伤害，破盾后有 0.5 秒离开危险区。最多持有一个，掉落直接扣命并保留护盾。 |
 | 14 | 信号碎片 | 金色圆片，每枚加 200 分。 |
+| 15 / 16 | 横移台 / 升降台 | 从标记处向右 / 上往返，速度每秒 2 格，单程最多 3 格。沿途给乘客预留一格净空，碰到墙、门或边界提前折返。 |
+| 17 | 塌落板 | 首次踩上开始开裂，90 个物理步后失去支撑并下坠。离开不会中断倒计时。 |
+| 18 | 可破坏墙 | 粉色 X 标记。面向它且间隔不超过 0.55 格，按破墙键移除一块。 |
+| 19 / 20 | 能力宝箱 | 上箭头解锁二段跳，右箭头解锁长冲刺。 |
+| 21 | 碎片门 | 本局 3 枚碎片点亮三盏灯并打开门，不消耗碎片。 |
+| 22 / 23 | 密室藏品 | 维修徽章 / 应急录音带。上下用普通墙围住一格高的密室，背面封墙，入口分别放 18 / 21。开启后撤掉屋面遮挡。 |
+| 24 / 25 / 26 | 供电开关 | 对应 I / II / III，按配电关线索接通。导入图按同一顺序略过未放置的编号。 |
+| 27 | 复位台 | 红色柜前按操作键清零供电进度，保留时间、道具和位置。 |
 
-冲刺沿按键方向持续 0.15 秒，未按方向键时沿角色朝向。速度为基础跑速的 3 倍，按下起算冷却 1 秒。冲刺不叠加加速，撞到墙、边界或锁块立即停止，途中仍会受伤。音效复用提高音调的 `powerup.ogg`。
+基础冲刺持续 0.15 秒（约 2.36 格），长冲刺持续 0.225 秒（约 3.54 格），未按方向键时沿角色朝向。速度为基础跑速的 3 倍，按下起算冷却 1 秒。冲刺不叠加加速，撞到墙、边界或锁块立即停止，途中仍会受伤。音效复用提高音调的 `powerup.ogg`。
 
-受伤或跌出地图扣 1 条命。还有生命时回到入口，敌人按原类型复位。角色变红约 1 秒，伴有粒子、轻微震屏及 1.5 秒重生保护。钥匙、碎片、剩余加速时间和关卡计时保留，已收集物品不会重复出现。按 R 重开会清空上述状态。
+受伤或跌出地图扣 1 条命。还有生命时回到入口，敌人按原类型复位。角色变红约 1 秒，伴有粒子、轻微震屏及 1.5 秒重生保护。钥匙、碎片、剩余加速时间和关卡计时保留，已收集物品不会重复出现。死亡保留本局机关状态。按 R 重开会恢复地形、平台起点和机关，清空临时物品与计时，永久收获保留。
 
 [ScoreCalculator.java](core/src/de/tum/cit/fop/platformer/ScoreCalculator.java) 集中计算分数。每局从第一个物理步开始计时，取已过的整秒，通关或耗尽生命时冻结。总分为 `max(0, 3000 − 10 × 秒数) + 500 × 剩余生命 + 200 × 碎片数`。例如 7 秒通关，剩 4 条命、拿到 3 枚碎片，得分为 2930 + 2000 + 600 = 5530。
 
@@ -119,6 +152,12 @@ java -jar desktop/build/libs/last-signal.jar
 | `J` | 跳跃敌人 9 | `~` | 电线 10 |
 | `+` | 爱心 11 | `>` | 加速 12 |
 | `O` | 护盾 13 | `*` | 信号碎片 14 |
+| `H` | 横移台 15 | `V` | 升降台 16 |
+| `C` | 塌落板 17 | `X` | 可破坏墙 18 |
+| `B` | 二段跳宝箱 19 | `D` | 长冲刺宝箱 20 |
+| `G` | 碎片门 21 | `M` | 徽章 22 |
+| `T` | 录音带 23 | `1` / `2` / `3` | 供电开关 24–26 |
+| `R` | 复位台 27 | | |
 
 在根目录用 PowerShell 执行。输出文件名需以 `.properties` 结尾，为保护已有地图，重复导出时请改用新文件名。
 
@@ -134,7 +173,7 @@ java -jar desktop/build/libs/last-signal.jar
 
 - [LevelTool](core/src/de/tum/cit/fop/platformer/LevelTool.java) 提供转换、检查、种子导出三个命令。地图读写仍由 [LevelMap](core/src/de/tum/cit/fop/platformer/LevelMap.java) 负责。
 - [LevelChecker](core/src/de/tum/cit/fop/platformer/LevelChecker.java) 从入口开始，复制角色身体，用 [PlatformMotion](core/src/de/tum/cit/fop/platformer/PlatformMotion.java) 逐步模拟走、跳、落下和穿过单向平台。BFS 按队列搜索落脚位置和门锁状态，沿途判断地刺、钥匙和出口接触。到达出口后按前驱回溯，得到能重放的输入序列。有多把钥匙时取得任意一把即可。无钥匙地图直接找出口。
-- **仅检查静态地形。** 不模拟敌人、电线时机和道具效果。落脚横坐标先按半格分组，失败时改用八分之一格并尝试空中停步或延迟移动。每条路线保留实际坐标。失败信息标明入口到钥匙或钥匙到出口的哪一段没找到路线，并给出接近目标的可达位置。采样仍可能漏掉特别精细的操作。
+- **仅检查静态地形。** 不模拟敌人、电线时机、道具、移动台、破坏、碎片门开启或供电逻辑。动态关卡用 ExtensionCheck 实际回放，静态结果不能证明机关可解。落脚横坐标先按半格分组，失败时改用八分之一格并尝试空中停步或延迟移动。每条路线保留实际坐标。失败信息标明入口到钥匙或钥匙到出口的哪一段没找到路线，并给出接近目标的可达位置。采样仍可能漏掉特别精细的操作。
 - [LevelPiece](core/src/de/tum/cit/fop/platformer/LevelPiece.java) 定义 12 个片段，每关选择 6 个，简单、挑战、休息两轮。[BfsLevelGenerator](core/src/de/tum/cit/fop/platformer/BfsLevelGenerator.java) 增加左右边界、安全屋面、敌人槽和道具。末尾难度参数可填 easy、normal 或 hard，省略时为 normal。
 - [WallTiles](core/src/de/tum/cit/fop/platformer/WallTiles.java) 只看上下左右的 0 号墙。列按独立、左端、中间、右端取 0、1、2、3，行按单层、顶面、内部、底边取 2、3、6、7。编号 7 的单向木板保持原样。详见[素材说明](assets/ASSETS.md)。
 
@@ -153,7 +192,7 @@ java -jar desktop/build/libs/last-signal.jar
 
 ### 类继承关系与 UML
 
-`GameObject` 提供碰撞范围、接触判断和绘制接口。会移动的对象通过 `Actor` 持有同一种物理身体。三类敌人复用 `Enemy` 的接触伤害与探路，各自重写 `update`。固定物体继承 `TileObject`，其中需要和维修员交互的物体继承 `Trigger`，通过 `Contacts` 把拾取、伤害或过关交给本局规则。地图编号到具体实例的映射集中在 `GameObjectFactory`。
+`GameObject` 提供碰撞范围、接触判断和绘制接口。玩家和敌人通过 `Actor` 持有同一种物理身体。三类敌人复用 `Enemy` 的接触伤害与探路，各自重写 `update`。固定物体继承 `TileObject`，其中需要和维修员交互的物体继承 `Trigger`，通过 `Contacts` 把拾取、伤害或过关交给本局规则。地图编号到具体实例的映射集中在 `GameObjectFactory`。
 
 下图展示关键继承、接口与持有关系。空心三角指向父类或接口，实心菱形表示组合。图中的 `Contacts`、`Painter` 定义在 `GameObject` 中，`Controls` 定义在 `GameWorld` 中。
 
@@ -162,6 +201,20 @@ classDiagram
     direction TB
     GameObject <|-- Actor
     GameObject <|-- TileObject
+    GameObject <|-- MovingPlatform
+    PlatformMotion --> MovingPlatform
+    WorldRenderer *-- DeviceRenderer
+    TileObject <|-- FragileTile
+    TileObject <|-- SignalGate
+    TileObject <|-- PowerSwitch
+    Trigger <|-- RewardTile
+    RewardTile --> Reward
+    Player ..> Reward
+    CampaignProgress --> Reward
+    GameWorld *-- PowerCircuit
+    PowerCircuit --> PowerSwitch
+    GameWorld *-- HiddenRoom
+    GameWorld *-- "0..*" MovingPlatform
     Actor *-- PlatformMotion
     Actor <|-- Player
     Actor <|-- Enemy
@@ -182,6 +235,7 @@ classDiagram
     class Contacts {
         <<interface>>
         +collectKey()
+        +unlock(Reward reward)
         +hit()
         +tryExit(Cell exit)
     }
@@ -218,11 +272,18 @@ classDiagram
 
 ### 从按键到画面
 
-1. `PlatformerGame` 共享 `GameAssets`、`AudioManager` 和一个菜单，最多保留一局。`Campaign` 定义站点顺序、通话和提示。`CampaignProgress` 只记录已接通的站点数。`LevelCatalog` 在载入前再检查锁关，单关的索引为 -1。
-2. `GameScreen` 采样按键，`GameWorld.advance` 累加渲染帧的 delta，每 1/120 秒执行一次物理更新。方向键可持续生效，跳跃、下穿和冲刺每次按下只消费一次。单帧最多累计 0.1 秒，持续低于 10 FPS 时游戏可能变慢。
-3. `PlatformMotion` 同时供玩家和试跳使用。锁门只给玩家及对应的试跳副本增加碰撞。首次取得钥匙会依次发出 KEY_COLLECTED 和 DOOR_OPENED。`GameEvents` 通知音频和重生保护监听器。暂停时仅重绘冻结画面，恢复第一帧不补算菜单时间。
+1. `PlatformerGame` 共享 `GameAssets`、`AudioManager` 和一个菜单，最多保留一局。`Campaign` 定义站点顺序、通话和提示。`CampaignProgress` 保存已接通的站点数和永久收获。`LevelCatalog` 在载入前再检查锁关，单关的索引为 -1。
+2. `GameScreen` 采样按键，`GameWorld.advance` 累加渲染帧的 delta，每 1/120 秒执行一次物理更新。方向键可持续生效，跳跃、下穿、冲刺、破墙和开关操作每次按下只消费一次。单帧最多累计 0.1 秒，持续低于 10 FPS 时游戏可能变慢。
+3. `PlatformMotion` 同时供玩家和试跳使用。锁门只给玩家及对应的试跳副本增加碰撞。取得钥匙触发 KEY_COLLECTED，全部出口条件满足时触发 DOOR_OPENED。`GameEvents` 通知音频和重生保护监听器。暂停时仅重绘冻结画面，恢复第一帧不补算菜单时间。
 4. `CameraController` 跟随插值后的角色。`Skyline` 把[现有背景图集](assets/platformer/tilemap-backgrounds_packed.png)中第 1 行前四格转为夜色云层。镜头每横移一格，云层移动 2 个界面单位，三层楼群分别移动 4、9、16 个单位。橙色平台、红色危险线和带深色衬底的收集品绘制在前景。
 5. `PlayerAnimator` 按物理步从 [16 帧图集](assets/platformer/technician/technician.png)选动作。`WorldRenderer` 对齐脚底，向左时镜像，`PlayerEffects` 画残影、护盾和伤害效果。触碰开放出口时立即结算，维修员在实际触碰的旗杆处落地并拿出扳手。[动作预览](docs/technician.gif)和[早期测试图回放](docs/technician-level.gif)展示图集动作。
+
+### 扩展机制如何配合
+
+- `MovingPlatform` 按整数步数算出上一帧与当前物理步的台面位置。`PlatformMotion` 先处理平台带来的位移，再处理玩家输入。侧面沿用墙体碰撞，上升时检查头顶，下降时对齐台面。角色和平台用相同的插值比例绘制。
+- `FragileTile` 处理两种破坏方式，`SignalGate` 根据碎片数开门。`LevelMap` 每局共用只读地图数据，单独记录失效的碰撞格。`HiddenRoom` 只在入口封闭时覆盖密室内部，重开不会改写原地图。
+- `Reward` 为四项永久收获提供稳定的存档名称。`RewardTile` 处理触碰与已领取外观，`Player` 决定一次跳跃或冲刺的效果。无窗口回放使用独立的空收藏，不会读取真实存档。
+- `PowerSwitch` 表示场景里的一台开关，`PowerCircuit` 记录接线顺序和复位，`GameWorld` 统一更新旗杆的实体碰撞与通关条件。`DeviceRenderer` 用已有白色像素画设备、裂缝与指示灯。
 
 ## 复核与手动演示
 
@@ -235,6 +296,7 @@ classDiagram
 `build` 包含 `:core:gameplayCheck`，可在无图形、无声卡环境运行。Gradle 默认 test 显示 NO-SOURCE 时请查看 gameplayCheck 输出。桌面检查需单独运行，用 `build/flow-check/run/` 的测试存档、静音后端和真实帧缓冲，期间会短暂切换全屏。
 
 - [GameplayCheck](core/checks/de/tum/cit/fop/platformer/GameplayCheck.java) 覆盖固定关、事件顺序、重生、未知编号、无边界和 30、60、120、144、240 FPS 一致性。`MechanicsCheck`、`PlayerAnimationCheck` 和 `LevelToolCheck` 分别覆盖独立机制、图集动作、文字转换和地形检查。
+- [ExtensionCheck](core/checks/de/tum/cit/fop/platformer/ExtensionCheck.java) 复核五张独立关、第二关高处路线、第一关隐藏区域、五档帧率乘坐、碰墙、低顶、二段跳次数、存档外的重生行为及复位。桌面 FlowCheck 另测旧存档迁移、F / E 实际输入和四项永久收获读回。
 - [CampaignCheck](core/checks/de/tum/cit/fop/platformer/CampaignCheck.java) 通过方向、跳跃和冲刺输入依次跑通五张正式地图，检查开门事件顺序和不掉命。第 4、5 关使用了冲刺，回放允许消耗护盾。第 1–3 关也通过了基础移动的静态搜索。
 - [RouteCheck](core/checks/de/tum/cit/fop/platformer/RouteCheck.java) 对每档种子 0–999 各生成两遍，比较地图、重试次数和路线，再读回并用真实玩家验证。[详细结果](docs/levels/verification.md)单列延迟出发实验。
 - [FlowCheck](desktop/checks/de/tum/cit/fop/platformer/FlowCheck.java) 从损坏设置恢复并改键，逐关检查解锁与重读、单关隔离、暂停和失败重玩。核对 50 轮切换后的受管纹理数量、三条音乐流互斥和释放、九种音效的播放调用。检查使用模拟选中文件的回调，没有点击系统文件对话框。
