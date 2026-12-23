@@ -17,6 +17,7 @@ public class PlatformerGame extends Game {
     private int windowWidth;
     private int windowHeight;
     GameSettings settings;
+    CampaignProgress progress;
     AudioManager audio;
     UiCanvas ui;
     MenuScreen menu;
@@ -31,6 +32,7 @@ public class PlatformerGame extends Game {
     @Override
     public void create() {
         settings = new GameSettings(Gdx.files.local("settings.json"));
+        progress = new CampaignProgress(Gdx.files.local("progress.json"));
         spriteBatch = shared.batch();
         skin = shared.createDefaultSkin();
         shared.loadSprites();
@@ -39,7 +41,7 @@ public class PlatformerGame extends Game {
         menu = new MenuScreen(this);
         resize(Gdx.graphics.getWidth(), Gdx.graphics.getHeight());
         menu.open(MenuScreen.Page.HOME);
-        menu.notice(settings.notice());
+        menu.notice((settings.notice() + " " + progress.warning()).trim());
         display();
     }
 

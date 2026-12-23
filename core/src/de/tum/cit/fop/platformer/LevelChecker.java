@@ -16,6 +16,11 @@ final class LevelChecker {
         int directionAt(int tick) {
             return tick >= delay && tick - delay < hold ? direction : 0;
         }
+
+        /** Sends one recorded step to the real player without using a dash. */
+        void replay(GameWorld world, int tick) {
+            world.step(directionAt(tick), tick == 0 && jump, tick == 0 && drop);
+        }
     }
 
     /** A positive result contains every input needed to reproduce the route. */
@@ -30,7 +35,7 @@ final class LevelChecker {
     private final LevelMap map;
     private final List<Cell> keys = new ArrayList<>();
     private final List<Cell> exits = new ArrayList<>();
-    private final List<Trap> spikes = new ArrayList<>();
+    private final List<Trigger> hazards = new ArrayList<>();
     private final ArrayDeque<Node> queue = new ArrayDeque<>();
     private final Set<State> seen = new HashSet<>();
     private int precision;
@@ -41,13 +46,24 @@ final class LevelChecker {
     private double distance = Double.POSITIVE_INFINITY;
 
     /** Reads actual trigger positions, including multiple keys and flags. */
-    private LevelChecker(LevelMap map) {
+    private LevelChecker(LevelMap map, boolean reserveLanes) {
         this.map = map;
         for (Tile tile : map.tiles()) {
             switch (tile.id()) {
                 case KEY -> keys.add(tile.cell());
                 case EXIT -> exits.add(tile.cell());
-                case TRAP -> spikes.add(new Trap(tile.cell()));
+                case TRAP -> hazards.add(new Trap(tile.cell()));
+                case WIRE -> {
+                    if (reserveLanes) hazards.add(new Wire(tile.cell()));
+                }
+                case ENEMY, ATTACKER, JUMPER -> {
+                    // Generated sentries live in three-cell channels. Reserve their whole floor.
+                    if (reserveLanes) {
+                        for (int dx = -1; dx <= 1; dx++) {
+                            hazards.add(new Trap(new Cell(tile.cell().x() + dx, tile.cell().y())));
+                        }
+                    }
+                }
                 default -> { }
             }
         }
@@ -55,7 +71,17 @@ final class LevelChecker {
 
     /** Tries long strides first and refines both footing and airborne steering if necessary. */
     static Result check(LevelMap map) {
-        LevelChecker search = new LevelChecker(map);
+        return search(map, false);
+    }
+
+    /** Keeps generated routes off cable contacts and the floors of all enemy channels. */
+    static Result checkGenerated(LevelMap map) {
+        return search(map, true);
+    }
+
+    /** Searches static constraints without advancing the enemy or electrical clocks. */
+    private static Result search(LevelMap map, boolean reserveLanes) {
+        LevelChecker search = new LevelChecker(map, reserveLanes);
         search.explore(2);
         if (search.finish == null) search.explore(8);
         return search.result();
@@ -109,7 +135,7 @@ final class LevelChecker {
         for (int tick = 0; ; tick++) {
             int run = tick >= delay && tick - delay < hold ? direction : 0;
             body.step(map, run, jump && tick == 0, drop && tick == 0);
-            if (body.y < -2 || hitSpike(body)) return;
+            if (body.y < -2 || hitsHazard(body)) return;
             if (!unlocked) {
                 for (Cell key : keys) {
                     if (!body.touches(key)) continue;
@@ -136,10 +162,10 @@ final class LevelChecker {
         }
     }
 
-    /** Uses each static spike's real inset damage rectangle, with no shield or respawn. */
-    private boolean hitSpike(PlatformMotion body) {
-        for (Trap trap : spikes) {
-            if (body.overlaps(trap.x(), trap.y(), trap.width, trap.height)) return true;
+    /** Tests static exclusion rectangles without shield or respawn effects. */
+    private boolean hitsHazard(PlatformMotion body) {
+        for (Trigger hazard : hazards) {
+            if (body.overlaps(hazard.x(), hazard.y(), hazard.width, hazard.height)) return true;
         }
         return false;
     }

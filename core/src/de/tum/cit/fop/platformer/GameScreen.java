@@ -25,7 +25,7 @@ final class GameScreen extends ScreenAdapter {
         input = new InputController(this, game.settings);
         world = new GameWorld(map, events);
         renderer = new WorldRenderer(game, game.shared, map, events);
-        hud = new Hud(game, map);
+        hud = new Hud(game, map, level.index() < 0 ? null : Campaign.values()[level.index()]);
     }
 
     /** Avoids counting the frame preceding a resume as game time. */
@@ -33,7 +33,7 @@ final class GameScreen extends ScreenAdapter {
     public void show() {
         firstFrame = true;
         Gdx.input.setInputProcessor(input);
-        game.audio.select(true);
+        game.audio.select(AudioManager.Scene.PLAY);
     }
 
     /** Clears pending presses without touching any simulation timer. */
@@ -73,10 +73,12 @@ final class GameScreen extends ScreenAdapter {
         if (!world.running()) {
             MenuScreen.Page result = MenuScreen.Page.LOST;
             if (world.finished()) {
+                game.progress.finish(level.index());
                 result = level.next() != null || level.index() < 0
                         ? MenuScreen.Page.CLEARED : MenuScreen.Page.VICTORY;
             }
             game.menu.open(result);
+            if (world.finished() && level.index() >= 0) game.menu.notice(game.progress.warning());
         }
     }
 

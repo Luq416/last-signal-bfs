@@ -5,8 +5,10 @@ import com.badlogic.gdx.Audio;
 import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.Input.Keys;
 import com.badlogic.gdx.audio.Music;
+import com.badlogic.gdx.audio.Sound;
 import com.badlogic.gdx.backends.lwjgl3.Lwjgl3Application;
 import com.badlogic.gdx.backends.lwjgl3.Lwjgl3ApplicationConfiguration;
+import com.badlogic.gdx.files.FileHandle;
 import com.badlogic.gdx.graphics.Pixmap;
 import com.badlogic.gdx.graphics.PixmapIO;
 import com.badlogic.gdx.graphics.Texture;
@@ -18,8 +20,13 @@ import java.util.Set;
 
 /** Opt-in desktop smoke test with real frame buffers and a silent, instrumented mixer. */
 public final class FlowCheck extends ApplicationAdapter {
-    private final PlatformerGame game = new PlatformerGame(null);
+    private final PlatformerGame game = new PlatformerGame((config, callback) -> {
+        require(config.directory.isDirectory(), "Missing chooser entry folder");
+        callback.onFileChosen(Gdx.files.local("generated-worlds/training-copy.properties"));
+    });
     private final Set<Music> playing = new HashSet<>();
+    private final Set<String> heard = new HashSet<>();
+    private String trackName;
     private int streams;
     private int released;
     private int phase;
@@ -45,12 +52,15 @@ public final class FlowCheck extends ApplicationAdapter {
     }
 
     /** Records play, pause and disposal calls while delegating to the silent backend. */
-    private Music track(Music music) {
+    private Music track(Music music, String name) {
         streams++;
         return (Music) Proxy.newProxyInstance(Music.class.getClassLoader(), new Class<?>[]{Music.class},
                 (proxy, method, args) -> {
                     switch (method.getName()) {
-                        case "play" -> require(playing.add(music) && playing.size() == 1, "Overlapping streams");
+                        case "play" -> {
+                            require(playing.add(music) && playing.size() == 1, "Overlapping streams");
+                            trackName = name;
+                        }
                         case "pause", "stop" -> playing.remove(music);
                         case "dispose" -> {
                             playing.remove(music);
@@ -62,6 +72,15 @@ public final class FlowCheck extends ApplicationAdapter {
                 });
     }
 
+    /** Records calls to play each effect without turning on the system audio device. */
+    private Sound effect(Sound sound, String name) {
+        return (Sound) Proxy.newProxyInstance(Sound.class.getClassLoader(), new Class<?>[]{Sound.class},
+                (proxy, method, args) -> {
+                    if (method.getName().equals("play")) heard.add(name);
+                    return method.invoke(sound, args);
+                });
+    }
+
     /** Runs with a dedicated working directory and exercises corrupt profile recovery. */
     @Override
     public void create() {
@@ -69,10 +88,18 @@ public final class FlowCheck extends ApplicationAdapter {
         Gdx.audio = (Audio) Proxy.newProxyInstance(Audio.class.getClassLoader(), new Class<?>[]{Audio.class},
                 (proxy, method, args) -> {
                     Object value = method.invoke(backend, args);
-                    return value instanceof Music music ? track(music) : value;
+                    if (value instanceof Sound sound) return effect(sound, ((FileHandle) args[0]).name());
+                    return value instanceof Music music ? track(music, ((FileHandle) args[0]).name()) : value;
                 });
         Gdx.files.local("settings.json").writeString("{bad", false);
+        var progress = Gdx.files.local("progress.json");
+        progress.writeString("999", false);
+        require(!new CampaignProgress(progress).available(1), "Damaged progress unlocked the city");
+        progress.writeString("0", false);
+        var example = Gdx.files.local("generated-worlds/training-copy.properties");
+        example.writeString("0,0=0\n1,0=0\n2,0=0\n0,1=2\n1,1=6\n2,1=3\n", false);
         game.create();
+        require(trackName.equals("menu.mp3") && game.progress.completed() == 0, "Fresh run");
         require(!game.settings.notice().isEmpty(), "Missing load warning");
         capture("corrupt-settings");
         game.settings.save();
@@ -98,6 +125,10 @@ public final class FlowCheck extends ApplicationAdapter {
                     Gdx.graphics.setWindowedMode(1680, 540);
                 }
                 case 1 -> {
+                    require(game.getScreen() == game.session && game.session.level.name().equals("training-copy")
+                            && game.session.level.index() < 0, "Chooser callback failed to import");
+                    var fixture = Gdx.files.local("../../../core/checks/worlds/test-mechanics.properties");
+                    game.levels.open(new LevelCatalog.Level(fixture, -1));
                     wide();
                     for (int seed : new int[]{7, 42, 999}) generated(seed);
                     game.settings.profile().fullscreen = true;
@@ -107,7 +138,7 @@ public final class FlowCheck extends ApplicationAdapter {
                     require(Gdx.graphics.isFullscreen(), "Fullscreen unavailable");
                     game.menu.open(MenuScreen.Page.HOME);
                     capture("fullscreen-home");
-                    game.levels.open(LevelCatalog.story(1));
+                    game.levels.open(LevelCatalog.story(0));
                     capture("fullscreen-game");
                     key(Keys.ESCAPE);
                     capture("fullscreen-pause");
@@ -173,6 +204,9 @@ public final class FlowCheck extends ApplicationAdapter {
                 && saved.profile().effects == 45 && saved.notice().isEmpty(), "JSON round trip");
         key(Keys.ESCAPE);
         key(Keys.ENTER);
+        capture("intro");
+        key(Keys.ENTER);
+        require(trackName.equals("background.mp3"), "No gameplay track");
         capture("small-game");
         key(Keys.J);
         game.session.render(1f / 60);
@@ -184,7 +218,20 @@ public final class FlowCheck extends ApplicationAdapter {
         key(Keys.ESCAPE);
         click(480, 261);
         capture("small-levels");
-        click(480, 303);
+        game.levels.open(LevelCatalog.story(4));
+        require(game.getScreen() == game.menu && game.session.level.index() == 0, "Skipped a locked site");
+        click(370, 153);
+        var custom = game.levels.custom();
+        require(custom.stream().anyMatch(level -> level.name().equals("rooftop"))
+                && custom.stream().noneMatch(level -> level.name().startsWith("test-")
+                || level.name().equals("beacon") || level.index() >= 0), "Custom list leaked campaign or fixtures");
+        capture("custom");
+        key(Keys.ESCAPE);
+        key(Keys.ESCAPE);
+        require(trackName.equals("standby.wav"), "Back did not return to pause");
+        click(480, 261);
+        click(370, 153);
+        click(480, 75);
     }
 
     /** Freezes real timers, moving enemies, the wire and the dash cooldown across menu navigation. */
@@ -204,9 +251,10 @@ public final class FlowCheck extends ApplicationAdapter {
         int seconds = world.seconds();
         float wire = cable.remaining();
         game.pause();
-        require(game.getScreen() == game.menu, "Focus loss did not pause");
+        require(game.getScreen() == game.menu && trackName.equals("standby.wav"), "Focus loss did not pause");
         capture("wide-pause");
         click(480, 212);
+        require(trackName.equals("standby.wav"), "Settings interrupted pause music");
         for (int i = 0; i < 30; i++) game.getScreen().render(0.1f);
         key(Keys.ESCAPE);
         click(480, 163);
@@ -218,10 +266,29 @@ public final class FlowCheck extends ApplicationAdapter {
         key(Keys.EQUALS);
         Gdx.input.getInputProcessor().scrolled(0, 3);
         capture("wide-zoom");
-        game.levels.open(LevelCatalog.story(0));
+        game.levels.open(new LevelCatalog.Level(GameAssets.resolveAsset("worlds/rooftop.properties"), -1));
         for (int i = 0; i < 260; i++) game.session.world.step(1, i == 80, false);
         require(game.session.world.hasKey(), "Arrow did not change target");
         capture("wide-exit");
+        for (int i = 260; i < 470; i++) game.session.world.step(1, i == 310, false);
+        game.session.render(0);
+        require(game.session.world.finished() && game.progress.completed() == 0, "Custom map advanced campaign");
+        key(Keys.ESCAPE);
+        click(150, 202);
+        click(370, 153);
+        click(475, 116);
+        require(game.getScreen() == game.session && game.session.level.index() < 0
+                && game.session.level.name().startsWith("bfs-normal-"), "Random level did not open");
+        require(game.levels.custom().stream().anyMatch(l -> l.name().equals(game.session.level.name())),
+                "Generated level not listed");
+        String saved = game.session.level.name();
+        key(Keys.ESCAPE);
+        click(480, 261);
+        click(370, 153);
+        int row = game.levels.custom().stream().map(LevelCatalog.Level::name).toList().indexOf(saved);
+        for (int i = 0; i < row / 5; i++) click(631, 160);
+        click(420, 395 - row % 5 * 46);
+        require(game.getScreen() == game.session && game.session.level.name().equals(saved), "Saved run did not reopen");
         for (float size : new float[]{5, 9, 16, 40, 100}) {
             for (float p : new float[]{-2, 0, 1, 7, 24, 50}) {
                 float center = CameraController.follow(p, size, 24, 0.05f);
@@ -233,7 +300,12 @@ public final class FlowCheck extends ApplicationAdapter {
 
     /** Opens the serialized course and follows the verified route to a wide overview. */
     private void generated(int seed) {
-        var result = BfsLevelGenerator.generate(seed);
+        var tier = switch (seed) {
+            case 7 -> BfsLevelGenerator.Difficulty.EASY;
+            case 42 -> BfsLevelGenerator.Difficulty.NORMAL;
+            default -> BfsLevelGenerator.Difficulty.HARD;
+        };
+        var result = BfsLevelGenerator.generate(seed, tier);
         var file = Gdx.files.local("seed-" + seed + ".properties");
         try (var writer = file.writer(false, "UTF-8")) {
             result.map().write(writer);
@@ -244,7 +316,7 @@ public final class FlowCheck extends ApplicationAdapter {
         var world = game.session.world;
         for (var move : result.route()) {
             for (int tick = 0; tick < move.steps(); tick++) {
-                world.step(move.directionAt(tick), tick == 0 && move.jump(), tick == 0 && move.drop());
+                move.replay(world, tick);
             }
             if (world.player().x() >= result.map().width() * 0.34f) break;
         }
@@ -264,36 +336,53 @@ public final class FlowCheck extends ApplicationAdapter {
             key(Keys.ESCAPE);
             require(game.getScreen() == game.session && playing.size() == 1, "Resume");
         }
-        require(textures == Texture.getNumManagedTextures() && streams == 2, "Native resource growth");
-        for (int i = 0; i < 470; i++) game.session.world.step(1, i == 80 || i == 310, false);
-        game.session.render(0);
-        require(game.session.world.finished(), "Rooftop replay");
-        capture("complete");
-        click(480, 218);
-        require(game.session.level.index() == 1, "Next level");
-        for (int i = 0; i < 950; i++) game.session.world.step(1, false, false);
-        game.session.render(0);
-        require(game.session.world.lives() == 0, "Game over");
-        capture("game-over");
-        key(Keys.R);
-        require(game.session.world.lives() == 3, "Replay");
-        game.levels.open(LevelCatalog.story(2));
-        for (int i = 0; i < 900; i++) {
-            boolean jump = i == 26 || i == 285 || i == 355 || i == 470 || i == 565 || i == 750;
-            game.session.world.step(i >= 735 && i < 810 ? -1 : 1, jump, false, i == 0);
+        require(textures == Texture.getNumManagedTextures() && streams == 3, "Native resource growth");
+        for (Campaign site : Campaign.values()) {
+            require(game.session.level.index() == site.ordinal(), "Unexpected relay " + site);
+            if (site == Campaign.SWITCHYARD) {
+                for (int i = 0; i < 2000; i++) game.session.world.step(1, false, false);
+                game.session.render(0);
+                require(game.session.world.lives() == 0 && game.progress.completed() == 1, "Game over");
+                capture("game-over");
+                key(Keys.R);
+                require(game.session.world.lives() == 3, "Replay");
+            }
+            capture("start-" + site.file);
+            if (site == Campaign.SKYBRIDGE) {
+                for (int i = 0; i < 448; i++) game.session.world.step(1, false, false);
+                capture("dash-lesson");
+                game.session.restart();
+            }
+            CampaignCheck.play(site, game.session.world);
+            game.session.render(0);
+            var saved = new CampaignProgress(Gdx.files.local("progress.json"));
+            require(saved.completed() == site.ordinal() + 1 && !saved.available(site.ordinal() + 2),
+                    "Progress was not saved sequentially");
+            if (site == Campaign.BEACON) break;
+            capture(site == Campaign.FIRST_LIGHT ? "complete" : "after-" + site.file);
+            click(480, 218);
         }
-        game.session.render(0);
-        require(game.session.world.finished() && game.session.world.score() == 5530, "Final relay");
+        game.menu.render(0.8f);
         capture("victory");
-        click(480, 120);
+        click(200, 158);
+        capture("restored");
+        click(150, 202);
+        capture("all-online");
+        click(480, 211);
+        require(game.session.level.index() == 4 && game.getScreen() == game.session, "Locked after completion");
+        game.progress.finish(0);
+        require(game.progress.completed() == 5, "Replay took away progress");
+        require(heard.equals(Set.of("jump.ogg", "hurt.ogg", "coin.ogg", "key.ogg", "door.ogg", "powerup.ogg",
+                "click.ogg", "win.ogg", "gameover.ogg")), "Effect coverage " + heard);
+        System.out.println("Passed: calls to all nine sound effects");
         System.out.println("Passed: freeze, menus, bindings, camera, results and 50 cycles with " + textures + " textures");
     }
 
-    /** Verifies that both borrowed streams were disposed on shutdown. */
+    /** Verifies that all borrowed streams were disposed on shutdown. */
     @Override
     public void dispose() {
         game.dispose();
-        require(released == 2 && playing.isEmpty(), "Music leaked");
-        System.out.println("Passed: two streams released, no simultaneous playback");
+        require(released == 3 && playing.isEmpty(), "Music leaked");
+        System.out.println("Passed: three scene tracks released, no simultaneous playback");
     }
 }

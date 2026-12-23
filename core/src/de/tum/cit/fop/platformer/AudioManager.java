@@ -7,17 +7,23 @@ import java.util.Map;
 
 /** Switches a single active stream and mixes gameplay events at the current volume. */
 final class AudioManager {
+    /** One independent looping track for each playback context. */
+    enum Scene { MENU, PLAY, PAUSE }
+
     private final Music menu;
+    private final Music pause;
     private final Music level;
     private final GameSettings settings;
     private Music active;
     private final Map<GameEvent, Sound> effects = new EnumMap<>(GameEvent.class);
 
-    /** Opens both tracks and all effects once for the lifetime of the game. */
+    /** Opens the three tracks and all effects once for the lifetime of the game. */
     AudioManager(GameAssets assets, GameSettings settings) {
         this.settings = settings;
-        menu = assets.music("menu");
-        level = assets.music("background");
+        menu = assets.music("menu.mp3");
+        level = assets.music("background.mp3");
+        pause = assets.music("standby.wav");
+        pause.setLooping(true);
         menu.setLooping(true);
         level.setLooping(true);
         effects.put(GameEvent.JUMPED, assets.sound("jump"));
@@ -42,8 +48,12 @@ final class AudioManager {
     }
 
     /** Pauses the old track first and resumes the chosen one at its last position. */
-    void select(boolean playing) {
-        Music next = playing ? level : menu;
+    void select(Scene scene) {
+        Music next = switch (scene) {
+            case PLAY -> level;
+            case PAUSE -> pause;
+            case MENU -> menu;
+        };
         if (next == active) return;
         if (active != null) active.pause();
         active = next;

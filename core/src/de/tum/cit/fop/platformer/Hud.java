@@ -11,9 +11,11 @@ final class Hud {
     private final GameSettings keys;
     private final List<LevelMap.Tile> targets;
     private final int fragments;
+    private final Campaign site;
 
     /** Stores only markers that can become navigation targets. */
-    Hud(PlatformerGame game, LevelMap map) {
+    Hud(PlatformerGame game, LevelMap map, Campaign site) {
+        this.site = site;
         ui = game.ui;
         keys = game.settings;
         targets = map.tiles().stream().filter(t -> t.id() == LevelMap.KEY || t.id() == LevelMap.EXIT).toList();
@@ -70,6 +72,13 @@ final class Hud {
             ui.batch.setColor(GOLD);
             KeyPrompt.draw(ui.batch, ui.pixel, (int) x + 434, (int) top - 117);
             ui.batch.setColor(com.badlogic.gdx.graphics.Color.WHITE);
+        }
+        if (site != null) {
+            String hint = site.hint(world.player().x(), world.hasKey(), keys.hint(JUMP), keys.hint(DROP), keys.hint(DASH));
+            float left = w - 636;
+            ui.box(left, top - 101, 622, 38, INK, 0.94f);
+            ui.label(site.label(), left + 12, top - 82, 137, 11, MINT, Align.left);
+            ui.label(hint, left + 152, top - 82, 459, 11, ICE, Align.left);
         }
         ui.box(0, 0, w, 37, INK, 0.92f);
         String hints = keys.hint(LEFT) + "/" + keys.hint(RIGHT) + " move     " + keys.hint(JUMP)

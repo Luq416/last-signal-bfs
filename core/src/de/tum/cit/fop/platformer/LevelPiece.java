@@ -43,8 +43,8 @@ enum LevelPiece {
             "......###",
             "###...###"),
 
-    SHELTER(Beat.REST, 0, 0, "shield, flat roof",
-            ".....O..",
+    SHELTER(Beat.REST, 0, 0, "fragment, flat roof",
+            ".....*..",
             "########"),
     LOFT(Beat.REST, 0, 0, "optional plank cache",
             ".....**..",
@@ -55,10 +55,10 @@ enum LevelPiece {
             "........",
             "####.*..",
             "########"),
-    ARCADE(Beat.REST, 0, 0, "covered passage, shield",
+    ARCADE(Beat.REST, 0, 0, "covered passage, fragment",
             "....###..",
             ".........",
-            ".....O...",
+            ".....*...",
             "#########");
 
     /** One beat of the repeated level rhythm. */

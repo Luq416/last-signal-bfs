@@ -1,6 +1,7 @@
 package de.tum.cit.fop.platformer;
 
 import java.io.IOException;
+import java.io.StringReader;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -47,9 +48,10 @@ public final class GameplayCheck implements GameWorld.Controls {
         return pressed;
     }
 
-    /** Loads the same map used by the desktop menu. */
+    /** Keeps internal fixtures outside the player-facing worlds directory. */
     private static LevelMap load(String name) throws IOException {
-        try (var reader = Files.newBufferedReader(Path.of("assets/worlds", name + ".properties"))) {
+        String folder = name.startsWith("test-") ? "core/checks/worlds" : "assets/worlds";
+        try (var reader = Files.newBufferedReader(Path.of(folder, name + ".properties"))) {
             return LevelMap.read(reader);
         }
     }
@@ -140,6 +142,23 @@ public final class GameplayCheck implements GameWorld.Controls {
         }
     }
 
+    /** Loads a sparse unbounded course, skips an unknown ID and reaches a second exit. */
+    private static void checkImport() throws IOException {
+        LevelMap map = LevelMap.read(new StringReader("0,0=0\n1,0=0\n2,0=0\n3,0=0\n4,0=0\n"
+                + "0,1=2\n1,1=99\n2,1=6\n4,1=3\n0,8=3\n"));
+        if (map.idAt(1, 1) != LevelMap.EMPTY || map.count(LevelMap.EXIT) != 2 || map.count(LevelMap.BORDER) != 0) {
+            throw new AssertionError("Unexpected import");
+        }
+        GameWorld world = new GameWorld(map, new GameEvents());
+        for (int i = 0; i < 80; i++) world.step(-1, false, false);
+        if (world.player().x() != 0) throw new AssertionError("Invisible left boundary");
+        for (int i = 0; i < 120; i++) world.step(1, false, false);
+        if (!world.hasKey() || !new LevelMap.Cell(4, 1).equals(world.reachedExit())) {
+            throw new AssertionError("Custom course failed");
+        }
+        System.out.println("Passed: sparse course, unknown ID, invisible edge and multiple exits");
+    }
+
     /** Runs the regression suite from the repository root. */
     public static void main(String[] args) throws IOException {
         LevelMap rooftop = load("rooftop");
@@ -154,6 +173,8 @@ public final class GameplayCheck implements GameWorld.Controls {
         MechanicsCheck.verify(load("test-mechanics"));
         PlayerAnimationCheck.verify(rooftop);
         LevelToolCheck.verify(rooftop, actors, load("test-mechanics"));
+        checkImport();
+        CampaignCheck.verify();
         RouteCheck.verifySeeds(1000);
     }
 }

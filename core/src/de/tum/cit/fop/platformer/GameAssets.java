@@ -27,6 +27,7 @@ final class GameAssets implements Disposable {
     private final EnumMap<PlayerAnimator.Pose, TextureRegion[]> technician =
             new EnumMap<>(PlayerAnimator.Pose.class);
     private TextureRegion[][] terrainFrames;
+    private TextureRegion[][] scenery;
     private final List<Disposable> owned = new ArrayList<>();
 
     /** Tracks each resource once, even when several objects share it. */
@@ -45,6 +46,7 @@ final class GameAssets implements Disposable {
         loadTechnician();
         Texture terrain = texture("platformer/tilemap_packed.png");
         terrainFrames = TextureRegion.split(terrain, 18, 18);
+        loadHorizon();
         Texture actors = texture("platformer/tilemap-characters_packed.png");
         for (Sprite sprite : Sprite.values()) {
             int size = sprite.character ? 24 : 18;
@@ -86,6 +88,31 @@ final class GameAssets implements Disposable {
         return terrainFrames[frame.row()][frame.column()];
     }
 
+    /** Keys out the pale sky and recolors the sheet's white clouds and hills for night. */
+    private void loadHorizon() {
+        Pixmap sheet = new Pixmap(resolveAsset("platformer/tilemap-backgrounds_packed.png"));
+        Pixmap strip = new Pixmap(96, 24, Pixmap.Format.RGBA8888);
+        try {
+            strip.setBlending(Pixmap.Blending.None);
+            int sky = sheet.getPixel(0, 0);
+            for (int y = 0; y < 24; y++) {
+                for (int x = 0; x < 96; x++) {
+                    int color = sheet.getPixel(x, y + 24);
+                    strip.drawPixel(x, y, color == sky ? 0 : color == 0xffffffff ? 0xcba6d339 : 0x585482d8);
+                }
+            }
+            scenery = TextureRegion.split(own(new Texture(strip)), 24, 24);
+        } finally {
+            strip.dispose();
+            sheet.dispose();
+        }
+    }
+
+    /** Returns one tile from the cloud and hill strip above the distant city. */
+    TextureRegion horizon(int column) {
+        return scenery[0][column];
+    }
+
     /** Loads a packed sprite sheet using its project-relative path. */
     private Texture texture(String path) {
         return own(new Texture(resolveAsset(path)));
@@ -93,7 +120,7 @@ final class GameAssets implements Disposable {
 
     /** Opens the named music stream for the mixer. */
     Music music(String name) {
-        return own(Gdx.audio.newMusic(resolveAsset("Music/" + name + ".mp3")));
+        return own(Gdx.audio.newMusic(resolveAsset("Music/" + name)));
     }
 
     /** Loads one short effect into memory. */

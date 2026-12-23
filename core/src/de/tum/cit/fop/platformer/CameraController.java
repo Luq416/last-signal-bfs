@@ -22,12 +22,17 @@ final class CameraController {
         camera.update();
     }
 
-    /** Recomputes both axes from the interpolated position before every draw. */
-    void apply(SpriteBatch batch, Player player, double alpha, float shakeX, float shakeY) {
+    /** Tracks the player and returns the camera's horizontal center for parallax. */
+    float track(Player player, double alpha, float shakeX, float shakeY) {
         double x = player.renderX(alpha) + player.width / 2;
         double y = player.renderY(alpha) + player.height / 2;
         camera.position.set(follow(x, view.getWorldWidth() * camera.zoom, level.width(), shakeX),
                 follow(y, view.getWorldHeight() * camera.zoom, level.height(), shakeY), 0);
+        return camera.position.x;
+    }
+
+    /** Applies the foreground projection after the sky has finished drawing. */
+    void apply(SpriteBatch batch) {
         view.apply();
         batch.setProjectionMatrix(camera.combined);
     }

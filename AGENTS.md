@@ -58,20 +58,14 @@ Last Signal 是基于 Java 17 和 libGDX 的 2D 平台游戏。停电后，维�
 
 个人独立版对应桌面的 `last-signal-bfs`，IDEA 显示名配置为 `personal`，远程仓库为 `Luq416/last-signal-bfs`。
 
-截至 2026-12-22，阶段 1（重构）、阶段 2（角色、障碍和道具）和维修员图集已按用户要求分三次提交并同步至个人仓库 `main`（截至 `f98b3ba`）。2026-12-23，维修员接入、阶段 3 和阶段 3.5 均已通过本机构建，按用户要求分三次提交到个人仓库 `Luq416/last-signal-bfs` 的 `main` 分支。下一步可按 README 做真人试玩和试听，后续阶段等待用户安排。
+2026-12-23，阶段 4 在桌面个人版 main 完成实现和本机回归。起点为 f1d0b5c，开始时 Git 工作区干净。阶段 1–3.5 和维修员已在个人 main，阶段 4 按用户要求提交至个人仓库 main。Windows 独立包可用 `:desktop:dist` 生成到 `desktop/build/libs/last-signal.jar`。下一步按 README 做真人试玩和试听，后续阶段等待用户安排。
 
-- **阶段 3.5**　墙体按四邻自动选图，行 2、3、6、7 分别用于单层、表面、内部、底边。地图格式和运动规则不变。用 `:core:levelTool` 转换文字图、检查地形或复现种子。12 个片段每关抽取 6 个，简单、挑战、休息走两轮。种子 0–999 各生成两次，复现一致，1,000 关读回回放均成功，998 种不同布局，平均重试 0.000 次。分布、截图和地图见 `docs/levels/verification.md`。
-
-- **阶段 3**　主线顺序 rooftop、test-actors、test-mechanics。导入和随机地图为单关。Esc 或失焦暂停，本次运行回到主菜单可 Continue。设置自动写入工作目录 settings.json。操作和手测见 README，截图在 docs/screens/。应用共享贴图、字体和音频。静音回放已覆盖菜单、结算、暂停、改键、音乐互斥与窗口模式，未真人试听或手动 Alt+Tab。
-
-- **主角动画**　所有关卡使用 16 帧广播维修员图集。`PlayerAnimator` 按固定物理步选帧，绘制时对齐脚底，向左时镜像。通关立即计分，维修员在实际触碰的出口落地并拿出扳手。回放已核对转身、眨眼、冲刺、受伤重生和通关动作。
-- **后续备选**　用户提到以后可能加入冲刺撞碎墙，等后续阶段明确要求再做。现在普通墙仍挡住冲刺，未新增墙体类型或地图编号。
-
-- **现有实现**　`GameObjectFactory` 负责从地图创建物体及重生时创建角色。`GameObject` 统一检查接触。`GameScreen` 协调输入、画面与切屏，`GameWorld.advance` 累加 delta，按每秒 120 个物理步处理规则。音效和重生闪烁监听本局事件。物理与 BFS 仍可脱离图形界面运行。
-- **阶段 2**　左右 Shift 冲刺，锁门提示“需要钥匙”，无钥匙地图直接开放。锁门碰撞仅由 `GameWorld` 为玩家设置。`5` 仍为巡逻敌人，`8–14` 依次为攻击敌人、跳跃敌人、漏电电线、爱心、加速、护盾、信号碎片。后续新编号从 15 开始。规则、计分和试玩路线见 README。
-- **自动验证**　常规 `:core:gameplayCheck` 覆盖三张固定地图、独立机制、维修员动画、五档帧率和种子 0–999。阶段 2 另用构建产物回放种子 0–9999，逐关写出、读回，再用真实玩家的基础移动和地面起跳拿钥匙、到达出口，全部保留三条命。种子 196、231、600 的路线先经出口屋顶再折返，已让回放控制器第一次经过时瞄准锁旁的地面。以上 10,000 种子对应旧版生成器。新版本的验证范围见阶段 3.5。
-- **画面与音效**　临时隐藏窗口用 libGDX 回放完整新关，确认残影、盾圈、敌人警示、电线三个阶段、锁门中文提示、受伤红闪与粒子、开门和 5530 分结算。9 个 OGG 文件均能解码，回放关闭音频。尚未真人试玩、试听或确认 IDEA 窗口标题刷新。
-- **已知风险**　隐形边界目前只限制左右移动，下方为坠落死亡，顶部没有硬限制。单帧最多累计 0.1 秒，持续低于 10 FPS 时模拟可能变慢。静态 BFS 逐步检测钥匙、锁、出口和地刺，忽略敌人、电线时机及道具效果。按落脚位置分组，未找到路线时仍可能存在精细跳法。
+- **主线与存档**　First light → Switchyard → Substation → Skybridge → Beacon hill。Kit 和 Jo 从停电求救到恢复疏散广播，五处中继各需一把钥匙，左右都有码 1 的专属实体边界。前三关支持基础跳跃，后两关设计了五格断桥，按提示用冲刺跳。最后点亮塔身和城市，主菜单保持亮塔。New game 从开场开始，已通关数量独立保存在 progress.json，恢复设置不清进度。Continue 仍只保留本次运行中的一局。
+- **自定义与课程地图**　Select level → Custom levels 列出其他 worlds 地图、rooftop 和 generated-worlds，支持单关导入与三档生成。test-actors 与 test-mechanics 原样移至 core/checks/worlds，不打入 JAR。地图 ID 0–14 和固定步物理不变。下一新编号为 15。仍可用 :core:levelTool 转换文字图、检查地形和导出种子，generate 可在末尾加 easy、normal 或 hard，默认为 normal。
+- **画面和音频**　角色沿用 16 帧维修员，0 号墙按四邻选图。GameAssets 加载原背景表的云层，Skyline 以不同速度绘制楼群和广播塔。主菜单、游玩、暂停分别使用 menu.mp3、background.mp3、standby.wav。第三首为本地合成的 16 秒循环。设置保存在 settings.json。
+- **机制**　GameObjectFactory 创建物体，GameWorld.advance 每秒 120 个固定物理步，PlatformMotion 供玩家和 BFS 共用。两侧 Shift 冲刺，锁门提示“需要钥匙”，无钥匙地图直接开放。5 为巡逻敌人，8–14 为攻击敌人、跳跃敌人、电线、爱心、加速、护盾、信号碎片。普通墙仍挡住冲刺。冲刺碎墙仅是后续备选。
+- **当前验证范围**　:core:gameplayCheck 已覆盖五张正式关、旧地图、独立机制、动画、五档帧率及三档各 1,000 个种子。每张生成图拼完再检查，避开槽底和电线接触区，随后按真实时钟回放。立即出发的验收路线均可无伤通关，无需冲刺、加速或消耗护盾。困难档相同输入晚 1 秒有 323/1,000 次破盾或掉命。旧阶段数据只对应当时版本。见 docs/levels/verification.md 和 README 最后的 19 项对照表。
+- **遗留项**　真人试玩难度、扬声器试听、手动 Alt+Tab 和实际系统文件选择器操作待确认。无可见边界的导入地图只限制左右，下方坠落扣命，顶部没有硬限制。单帧最多累计 0.1 秒，持续低于 10 FPS 时模拟可能变慢。一般静态检查忽略敌人、电线时机及增益，不能验证冲刺跳，搜索采样也可能遗漏精细路线。
 
 ## 已完成阶段
 
@@ -88,6 +82,20 @@ Last Signal 是基于 Java 17 和 libGDX 的 2D 平台游戏。停电后，维�
 | 2026-12-22 | 维修员接入游戏 | 新增 2 个 Java 文件，更新 11 个 Java 文件和 3 份文档，明细见下。根目录 `sh gradlew build` 通过，6 项执行、1 项已是最新。核对了 JAR 中的图集和动画类。三张固定地图、独立机制、动画、五档帧率与 1,000 个随机种子通过。隐藏窗口回放正式 GameScreen，确认测试关 5530 分结算、重开、触电重生和转身眨眼。回放 GIF 完整解码 106 帧。未真人试玩或试听。 |
 | 2026-12-23 | 阶段 3 · 游戏流程 | 文件见下。沙箱内 Git Bash 启动受限，在沙箱外根目录 `sh gradlew build` 通过，5 项执行、2 项已是最新。固定关、动画、五档帧率和 1,000 种子通过。`:desktop:flowCheck` 通过，640×360、1680×540、2560×1600 全屏和三种结算已截图。50 轮切换受管纹理保持 6 张，静音后端检测两条曲目互斥且退出释放。验证了暂停回调，未手动切换焦点、试听或做长期堆分析。 |
 | 2026-12-23 | 阶段 3.5 · 关卡工具 | 文件见下。沙箱内 Git Bash 启动受限，在沙箱外根目录 `sh gradlew build` 通过，6 项执行、1 项已是最新。静态地图、16 种拼贴、字符报错及 1,000 个种子回放通过。另跑转换、检查、种子导出和 `:desktop:flowCheck`，保存 3 个随机关卡截图及地图。未真人试玩，样本未触发重试分支，未评估敌人和电线时机。 |
+| 2026-12-23 | 阶段 4 · 五站广播主线与最低要求 | 文件见下。沙箱内 Gradle 缓存锁与 Git Bash 启动受限，在沙箱外根目录 sh gradlew build 通过，最终 2 项执行、6 项已是最新。另跑 :desktop:dist、:desktop:flowCheck、独立 JAR 隐藏窗口首帧与本地音频解码。五关依次通关、三档共 3,000 次读回回放、50 轮切换、三路音乐互斥释放和九个音效调用均通过。静音测试，未真人试玩、试听、手动切焦点或点击系统对话框。 |
+
+### 阶段 4 文件清单
+
+起始 Git 状态为 main...origin/main，无既有修改或未跟踪文件。下表 Java 名省略扩展名。阶段 4 文件随本次提交收录，临时验证代码、隔离存档和构建产物留在 Git 忽略的 build 目录中。
+
+| 范围 | 新增或移动 | 更新 | 完成内容 |
+| --- | --- | --- | --- |
+| 关卡与教学 | assets/worlds/ 的 first-light、switchyard、substation、skybridge、beacon 五份 properties；Campaign | Hud | 电台对白、位置提示、分段教学、可见边界和必需钥匙。 |
+| 流程 | CampaignProgress | .gitignore、PlatformerGame、GameScreen、LevelCatalog、MenuScreen | 开场、进度独立存盘、逐关开放、自定义分页、选择难度和结局。 |
+| 声画 | assets/Music/standby.wav | AudioManager、GameAssets、CameraController、Skyline、WorldRenderer、assets/ASSETS.md | 三场景循环曲，云层与楼群视差，危险物和物品辨识，终章亮塔。 |
+| 生成 | — | BfsLevelGenerator、LevelPiece、LevelChecker、LevelTool | 三种数量预算、安全出发区、槽底禁落、静态搜索与动态回放。 |
+| 检查和打包 | CampaignCheck，原 assets/worlds/test-actors.properties 和 test-mechanics.properties 移到 core/checks/worlds/ | GameplayCheck、RouteCheck、FlowCheck、desktop/build.gradle | 新旧地图、延迟出发实验、顺序解锁、改键、模拟选择文件回调、生成图重开、桌面各尺寸、音频事件、地图索引和独立 JAR。 |
+| 文档 | docs/screens/ 新增 intro、custom、dash-lesson、restored、all-online、start-first-light、start-switchyard、start-substation、start-skybridge、start-beacon、after-switchyard、after-substation、after-skybridge 共 13 张 PNG | README.md、AGENTS.md、docs/levels/verification.md 和 seed-7、seed-42、seed-999 三份 properties，docs/screens/ 的原 19 张 PNG | UML、对照表、手测步骤、分档数据、证据图与可导入样例。 |
 
 ### 阶段 3.5 文件清单
 

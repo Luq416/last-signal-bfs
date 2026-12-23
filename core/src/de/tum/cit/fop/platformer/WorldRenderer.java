@@ -40,8 +40,9 @@ final class WorldRenderer implements GameObject.Painter {
 
     /** Draws the interpolated world without advancing the simulation. */
     void draw(GameWorld world, double alpha, float delta) {
-        Skyline.draw(ui, (float) world.player().renderX(alpha), false);
-        camera.apply(batch, world.player(), alpha, effects.shake(143), effects.shake(101));
+        float center = camera.track(world.player(), alpha, effects.shake(143), effects.shake(101));
+        Skyline.play(ui, center);
+        camera.apply(batch);
         batch.begin();
         for (TileObject tile : world.tiles()) {
             if (!camera.visible(tile.spawn.x())) continue;
@@ -104,7 +105,30 @@ final class WorldRenderer implements GameObject.Painter {
     public void tile(Sprite sprite, int x, int y) {
         float bottom = sprite == Sprite.CABLE ? y - 0.27f : y;
         var frame = sprite == Sprite.WALL ? assets.wall(WallTiles.at(level, x, y)) : assets.frame(sprite, false);
+        if (sprite == Sprite.CRATE) batch.setColor(0.55f, 0.87f, 1, 1);
+        if (sprite == Sprite.SPIKES) {
+            batch.setColor(1, 0.17f, 0.13f, 0.42f);
+            batch.draw(pixel, x, y, 1, 0.44f);
+            batch.setColor(1, 0.64f, 0.56f, 1);
+        }
+        if (sprite == Sprite.KEY || sprite == Sprite.FRAGMENT || sprite == Sprite.HEART
+                || sprite == Sprite.SHIELD || sprite == Sprite.SPEED) {
+            batch.setColor(0.04f, 0.07f, 0.18f, 0.48f);
+            batch.draw(pixel, x + 0.12f, y + 0.07f, 0.76f, 0.86f);
+            batch.draw(pixel, x + 0.04f, y + 0.17f, 0.92f, 0.66f);
+            batch.setColor(Color.WHITE);
+        }
         batch.draw(frame, x, bottom, 1, 1);
+        if (sprite == Sprite.CRATE || sprite == Sprite.SPIKES) {
+            if (sprite == Sprite.CRATE) {
+                batch.setColor(0.38f, 0.96f, 0.9f, 1);
+                batch.draw(pixel, x + 0.43f, y + 0.45f, 0.14f, 0.1f);
+            } else {
+                batch.setColor(1, 0.25f, 0.22f, 1);
+                batch.draw(pixel, x, y, 1, 0.06f);
+            }
+            batch.setColor(Color.WHITE);
+        }
         if (sprite == Sprite.SHIELD) {
             batch.setColor(0.32f, 0.92f, 1, 1);
             batch.draw(pixel, x + 0.1f, y + 0.86f, 0.8f, 0.05f);

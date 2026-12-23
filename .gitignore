@@ -4,6 +4,7 @@
 target/
 /generated-worlds/
 /settings.json
+/progress.json
 
 # Taken from https://github.com/github/gitignore
 

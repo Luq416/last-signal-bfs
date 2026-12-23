@@ -6,6 +6,23 @@ java {
 sourceSets.main.java.srcDirs = [ "src/" ]
 sourceSets.main.resources.srcDirs = ["../assets"]
 
+// Pack a directory listing because FileHandle.list cannot enumerate a jar's classpath.
+def worldIndex = tasks.register('worldIndex') {
+    def maps = fileTree('../assets/worlds') { include '*.properties' }
+    def index = layout.buildDirectory.file('world-list/worlds/index.txt')
+    inputs.files(maps).withPathSensitivity(PathSensitivity.RELATIVE)
+    outputs.file(index)
+    doLast {
+        def target = index.get().asFile
+        target.parentFile.mkdirs()
+        target.setText(maps.files.collect { it.name }.sort().join('\n'), 'UTF-8')
+    }
+}
+tasks.named('processResources') {
+    dependsOn worldIndex
+    from(layout.buildDirectory.dir('world-list'))
+}
+
 project.ext.mainClassName = "de.tum.cit.fop.platformer.DesktopLauncher"
 tasks.withType(JavaExec).configureEach {
     javaLauncher = javaToolchains.launcherFor {
@@ -38,6 +55,7 @@ tasks.register('debug', JavaExec) {
 }
 
 tasks.register('dist', Jar) {
+    archiveFileName = 'last-signal.jar'
     duplicatesStrategy = DuplicatesStrategy.EXCLUDE
     manifest {
         attributes 'Main-Class': project.mainClassName
@@ -53,7 +71,7 @@ tasks.register('dist', Jar) {
 // Opt-in graphics checks use their own settings and never open the user's saved runs.
 sourceSets {
     preview {
-        java.srcDirs = ['checks']
+        java.srcDirs = ['checks', '../core/checks']
         compileClasspath += sourceSets.main.runtimeClasspath
         runtimeClasspath += sourceSets.main.runtimeClasspath
     }

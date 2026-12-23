@@ -4,6 +4,7 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
+import java.util.Locale;
 
 /** Offline converter, reachability check and seeded map exporter. */
 public final class LevelTool {
@@ -14,9 +15,12 @@ public final class LevelTool {
     public static void main(String[] args) throws IOException {
         if (args.length == 3 && args[0].equals("convert")) {
             write(TextMap.parse(Files.readAllLines(Path.of(args[1]))), Path.of(args[2]));
-        } else if (args.length == 3 && args[0].equals("generate")) {
+        } else if ((args.length == 3 || args.length == 4) && args[0].equals("generate")) {
             long seed = args[1].startsWith("-") ? Long.parseLong(args[1]) : Long.parseUnsignedLong(args[1]);
-            BfsLevelGenerator.Result result = BfsLevelGenerator.generate(seed);
+            var difficulty = args.length == 4 ? BfsLevelGenerator.Difficulty.valueOf(args[3].toUpperCase(Locale.ROOT))
+                    : BfsLevelGenerator.Difficulty.NORMAL;
+            BfsLevelGenerator.Result result = BfsLevelGenerator.generate(seed, difficulty);
+            System.out.println(difficulty + " passed static search and one timed GameWorld replay.");
             System.out.println("Pieces " + result.pieces() + ", retries " + result.retries());
             write(result.map(), Path.of(args[2]));
         } else if (args.length == 2 && args[0].equals("check")) {
@@ -28,7 +32,7 @@ public final class LevelTool {
             }
         } else {
             throw new IllegalArgumentException("Expected convert input.txt output.properties, "
-                    + "check map.properties or generate seed output.properties");
+                    + "check map.properties or generate seed output.properties [easy|normal|hard]");
         }
     }
 

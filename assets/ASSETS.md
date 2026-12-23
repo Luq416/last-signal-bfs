@@ -10,7 +10,8 @@ This directory contains the graphical and audio assets for the FoP Project. The 
 assets/
 ├── Music/
 │   ├── background.mp3           # Gameplay background music (retro 8-bit adventure)
-│   └── menu.mp3                 # Menu and pause screen music (ambient melody by mrpoly)
+│   ├── menu.mp3                 # Main menu and results (ambient melody by mrpoly)
+│   └── standby.wav              # Pause and pause submenus (original 16-second loop)
 ├── sounds/
 │   ├── jump.ogg                 # Player jump sound effect
 │   ├── hurt.ogg                 # Player damage / life lost sound
@@ -40,7 +41,11 @@ assets/
 
 ---
 
-The title and play backgrounds are drawn with libGDX using the shared white texture. The gameplay and calmer menu MP3 streams are shared across levels. Pausing switches tracks without discarding the playback position.
+## Background and music
+
+The visible clouds come from columns 0–3 of row 1 in [the existing background sheet](platformer/tilemap-backgrounds_packed.png). Each cell is 24 × 24. After visual inspection, the game samples the pale sky color and makes it transparent in an RGBA strip. The white clouds and darker hill silhouettes receive separate night colors. Skyline moves this strip by 2 UI units per horizontal camera tile. The buildings move by 4, 9 and 16 units. The tower uses the existing libGDX line and rectangle drawing helpers. Restoring relay five lights the lattice, windows and expanding radio pulses.
+
+AudioManager loads three independent looping streams. The two starter MP3 files cover gameplay and the menu. [Standby](Music/standby.wav) was composed locally for this project using synthesized keys, soft chords and a short echo. It is an eight-bar loop at 120 BPM with wrapped note tails, 22,050 Hz mono signed 16-bit PCM. No external samples were added. Pause switches to Standby, including the pause submenus. Resume preserves the gameplay position. The win and loss sounds are one-shot effects over the menu track.
 
 ## 2. Tilemap Coordinates (`tilemap_packed.png`)
 
@@ -55,8 +60,7 @@ Both sheets use zero-based `(column, row)` coordinates from the top left. Level 
 | **Grass Blocks** | (0–3, 1) | `tile_0020..0023` | Grass-topped dirt blocks |
 | **Dirt Filler** | (4, 1) | `tile_0024` | Underground dirt block |
 | **Wall (`0`)** | (0–3, 2/3/6/7) | `tile_0040..0043`, `0060..0063`, `0120..0123`, `0140..0143` | Orange terrain with neighbor-selected edges |
-| **World Border (`1`)** | (6, 1) | `tile_0026` | Solid wooden crate |
-| **Hazard Border (`1`)** | — | — | Industrial hazard border block. 素材表中未找到 |
+| **World Border (`1`)** | (6, 1) | `tile_0026` | Reserved exclusively for solid side barriers, tinted with a cyan marker |
 | **Entry Door (`2`)** | (10, 7), (10, 6), (10, 5) | `tile_0150`, `tile_0130`, `tile_0110` | Base at spawn, middle one cell above, top two cells above |
 | **Exit Flag (`3`)** | (11, 6), (11, 5) | `tile_0131`, `tile_0111` | Pole at exit, flag one cell above |
 | **Spikes Trap (`4`)** | (8, 3) | `tile_0068` | Floor spikes in the lower half of the tile |

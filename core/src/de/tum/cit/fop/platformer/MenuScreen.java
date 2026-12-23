@@ -14,7 +14,7 @@ import static de.tum.cit.fop.platformer.UiCanvas.*;
 /** A reusable front end with one input owner for all non-playing states. */
 final class MenuScreen extends ScreenAdapter {
     /** Each page decides which world, if any, is visible behind its controls. */
-    enum Page { HOME, PAUSED, LEVELS, SETTINGS, CLEARED, VICTORY, LOST }
+    enum Page { HOME, INTRO, PAUSED, LEVELS, CUSTOM, SETTINGS, CLEARED, VICTORY, LOST }
 
     /** Coordinates are relative to the centered 960 by 540 design area. */
     private record Button(String caption, float x, float y, float width, float height, Runnable action) { }
@@ -27,6 +27,8 @@ final class MenuScreen extends ScreenAdapter {
     private List<LevelCatalog.Level> maps = List.of();
     private Page page;
     private Page parent;
+    private Page introOrigin;
+    private float broadcastTime;
     private int first;
     private int selected;
     private String message = "";
@@ -40,17 +42,28 @@ final class MenuScreen extends ScreenAdapter {
 
     /** Switches pages while preserving the previous menu as the back destination. */
     void open(Page next) {
-        if (next == Page.SETTINGS || next == Page.LEVELS) parent = page;
+        if (next == Page.INTRO) introOrigin = page;
+        if (next == Page.SETTINGS || next == Page.LEVELS && page != Page.CUSTOM && page != Page.INTRO) {
+            parent = page;
+        }
+        broadcastTime = 0;
         page = next;
         message = "";
         settings.cancel();
-        if (page == Page.LEVELS) {
+        if (page == Page.CUSTOM) {
             first = 0;
-            maps = game.levels.list();
+            maps = game.levels.custom();
         }
+        game.audio.select(paused() ? AudioManager.Scene.PAUSE : AudioManager.Scene.MENU);
         selected = 0;
         rebuild();
         if (game.getScreen() != this) game.setScreen(this);
+    }
+
+    /** Keeps pause music and the frozen world through the pause submenus. */
+    private boolean paused() {
+        return page == Page.PAUSED || parent == Page.PAUSED
+                && (page == Page.LEVELS || page == Page.CUSTOM || page == Page.SETTINGS);
     }
 
     /** Updates clickable labels after an edit or a page change. */
@@ -60,7 +73,7 @@ final class MenuScreen extends ScreenAdapter {
             case HOME -> {
                 boolean resume = game.session != null && game.session.world.running();
                 button("Continue", 84, 302, 307, 43, resume ? this::resumeGame : null);
-                button("New game", 84, 252, 307, 43, () -> game.levels.open(LevelCatalog.story(0)));
+                button("New game", 84, 252, 307, 43, () -> open(Page.INTRO));
                 button("Select level", 84, 202, 307, 43, () -> open(Page.LEVELS));
                 button("Settings", 84, 152, 307, 43, () -> open(Page.SETTINGS));
                 button("Exit", 84, 102, 307, 43, Gdx.app::exit);
@@ -73,9 +86,18 @@ final class MenuScreen extends ScreenAdapter {
                 row("Main menu", 163, () -> open(Page.HOME));
                 row("Exit", 114, Gdx.app::exit);
             }
-            case LEVELS -> levelButtons();
+            case LEVELS -> campaignButtons();
+            case CUSTOM -> customButtons();
             case SETTINGS -> settings.buttons();
-            case CLEARED, VICTORY, LOST -> {
+            case INTRO -> {
+                button("Begin   /   First light", 100, 158, 350, 42, () -> game.levels.open(LevelCatalog.story(0)));
+                button("Back", 100, 105, 350, 42, this::back);
+            }
+            case VICTORY -> {
+                button("Main menu", 100, 158, 350, 42, () -> open(Page.HOME));
+                button("Replay finale", 100, 105, 350, 42, game.session::restart);
+            }
+            case CLEARED, LOST -> {
                 LevelCatalog.Level next = game.session.level.next();
                 if (page == Page.CLEARED && next != null) {
                     row("Next   /   " + next.name(), 218, () -> game.levels.open(next));
@@ -88,8 +110,24 @@ final class MenuScreen extends ScreenAdapter {
         if (buttons.get(selected).action == null) move(1);
     }
 
+    /** Disables locked sites for both mouse and keyboard navigation. */
+    private void campaignButtons() {
+        for (Campaign site : Campaign.values()) {
+            int index = site.ordinal();
+            boolean available = game.progress.available(index);
+            String state = !available ? "Locked" : index < game.progress.completed() ? "Online" : "Ready";
+            button(site.label() + "     /     " + state, 248, 395 - index * 46, 464, 39,
+                    !available ? null : () -> {
+                        if (index == 0) open(Page.INTRO);
+                        else game.levels.open(LevelCatalog.story(index));
+                    });
+        }
+        button("Custom levels", 248, 153, 298, 44, () -> open(Page.CUSTOM));
+        button("Back", 558, 153, 154, 44, this::back);
+    }
+
     /** Builds a bounded list so every file remains accessible on small windows. */
-    private void levelButtons() {
+    private void customButtons() {
         for (int i = first; i < Math.min(first + 5, maps.size()); i++) {
             LevelCatalog.Level level = maps.get(i);
             button(level.name(), 248, 395 - (i - first) * 46, 464, 39, () -> game.levels.open(level));
@@ -97,8 +135,11 @@ final class MenuScreen extends ScreenAdapter {
         button("Previous", 248, 160, 146, 36, first == 0 ? null : () -> turn(-1));
         button("Back", 407, 160, 146, 36, this::back);
         button("More", 566, 160, 146, 36, first + 5 >= maps.size() ? null : () -> turn(1));
-        button("Random level", 248, 110, 225, 40, game.levels::generateLevel);
-        button("Open .properties", 487, 110, 225, 40, game.levels::chooseMap);
+        for (var tier : BfsLevelGenerator.Difficulty.values()) {
+            button("New " + tier.name(), 248 + 159 * tier.ordinal(), 116, 146, 36,
+                    () -> game.levels.generateLevel(tier));
+        }
+        button("Open .properties", 248, 75, 464, 32, game.levels::chooseMap);
     }
 
     /** Moves by five entries with either the wheel or page controls. */
@@ -135,6 +176,8 @@ final class MenuScreen extends ScreenAdapter {
         switch (page) {
             case PAUSED -> resumeGame();
             case LEVELS, SETTINGS -> open(parent);
+            case CUSTOM -> open(Page.LEVELS);
+            case INTRO -> open(introOrigin);
             case CLEARED, LOST, VICTORY -> open(Page.HOME);
             case HOME -> { }
         }
@@ -145,11 +188,10 @@ final class MenuScreen extends ScreenAdapter {
         message = text;
     }
 
-    /** Uses one calm track across all menu pages. */
+    /** Claims input when returning from gameplay. */
     @Override
     public void show() {
         Gdx.input.setInputProcessor(input);
-        game.audio.select(false);
     }
 
     /** Disconnects callbacks before handing input to a level. */
@@ -167,19 +209,27 @@ final class MenuScreen extends ScreenAdapter {
     /** Draws a title scene or the last game frame, then the active page. */
     @Override
     public void render(float delta) {
-        boolean overlay = page != Page.HOME && (page != Page.LEVELS && page != Page.SETTINGS || parent == Page.PAUSED);
-        if (overlay) game.session.draw(game.session.world.finished() ? delta : 0);
-        else Skyline.draw(ui, 0, true);
+        broadcastTime += delta;
+        boolean restored = page == Page.VICTORY
+                || page != Page.INTRO && game.progress.completed() == Campaign.values().length;
+        if (paused() || page == Page.CLEARED || page == Page.LOST) {
+            game.session.draw(game.session.world.finished() ? delta : 0);
+        } else {
+            Skyline.title(ui, restored, broadcastTime);
+        }
         float left = ui.width() / 2 - 480;
         float bottom = ui.height() / 2 - 270;
         ui.begin();
         if (page == Page.HOME) {
             Skyline.hero(ui, left + 480, bottom);
             ui.box(0, 0, left + 455, ui.height(), INK, 0.66f);
-            ui.label("B R O A D C A S T    /    0 1", left + 87, bottom + 470, 370, 11, MINT, Align.left);
+            ui.label(restored ? "B R O A D C A S T    /    O N   A I R" : "B R O A D C A S T    /    O F F L I N E",
+                    left + 87, bottom + 470, 370, 11, MINT, Align.left);
             ui.label("LAST", left + 81, bottom + 426, 345, 47, ICE, Align.left);
             ui.label("SIGNAL", left + 81, bottom + 367, 345, 47, GOLD, Align.left);
             ui.label("Arrows to navigate    /    Enter to select", left + 84, bottom + 50, 355, 10, MUTED, Align.left);
+        } else if (page == Page.INTRO || page == Page.VICTORY) {
+            drawBroadcast(left, bottom);
         } else {
             ui.box(0, 0, ui.width(), ui.height(), INK, 0.56f);
             drawPage(left, bottom);
@@ -192,39 +242,76 @@ final class MenuScreen extends ScreenAdapter {
         ui.end();
     }
 
+    /** Pairs the first distress call and final transmission with the same rooftop view. */
+    private void drawBroadcast(float x, float y) {
+        boolean live = page == Page.VICTORY;
+        Skyline.hero(ui, x + 480, y);
+        ui.box(0, 0, x + 500, ui.height(), INK, 0.86f);
+        ui.box(x + 100, y + 459, 40, 4, live ? MINT : RED);
+        ui.label(live ? "ON AIR    /    5 OF 5 RELAYS" : "23:07    /    EMERGENCY CHANNEL",
+                x + 151, y + 461, 320, 11, MINT, Align.left);
+        ui.label(live ? "Tower restored" : "Dead air", x + 98, y + 410, 390, 32, GOLD, Align.left);
+        if (live) {
+            radioLine(Campaign.BEACON.firstLine, x, y + 343);
+            radioLine(Campaign.BEACON.reply, x, y + 307);
+            GameWorld world = game.session.world;
+            radioLine("Finale   /   " + Hud.clock(world.seconds()) + "       Score   " + world.score(), x, y + 249);
+            radioLine("Keys   " + world.keysCollected() + "       Fragments   " + world.fragments()
+                    + " / " + game.session.map.count(LevelMap.FRAGMENT), x, y + 221);
+        } else {
+            radioLine("A blackout silenced the city tower.", x, y + 350);
+            radioLine("Five shelters need evacuation directions.", x, y + 322);
+            radioLine("Jo   /   Kit, are you still on the roof?", x, y + 274);
+            radioLine("Kit   /   I'm here. I'll restart all five relays.", x, y + 247);
+            ui.label("Find each relay key, then reach the flag.", x + 100, y + 206, 390, 11, MINT, Align.left);
+        }
+    }
+
+    /** Aligns dispatch dialogue and results to the same radio column. */
+    private void radioLine(String text, float x, float y) {
+        ui.label(text, x + 100, y, 390, 12, ICE, Align.left);
+    }
+
     /** Draws the page title and supporting information behind the controls. */
     private void drawPage(float x, float y) {
         if (page == Page.SETTINGS) {
             settings.draw(x, y);
             return;
         }
-        boolean list = page == Page.LEVELS;
-        float edge = list ? 214 : 252;
+        boolean list = page == Page.LEVELS || page == Page.CUSTOM;
+        float edge = list ? 214 : page == Page.CLEARED ? 175 : 252;
         ui.box(x + edge, y + 52, 960 - edge * 2, 438, PANEL, 0.98f);
         ui.box(x + edge, y + 487, 960 - edge * 2, 3, page == Page.LOST ? RED : MINT);
         if (list) {
-            ui.center("Select level", x, y + 448, 960, 27, ICE);
-            ui.center("Page " + (first / 5 + 1) + " / " + ((maps.size() + 4) / 5), x, y + 76, 960, 11, MUTED);
+            if (page == Page.LEVELS) {
+                ui.center("Select level", x, y + 448, 960, 27, ICE);
+                ui.center(game.progress.completed() + " / 5 relays online", x, y + 88, 960, 12, MINT);
+            } else {
+                ui.center("Custom levels", x, y + 453, 960, 23, ICE);
+                ui.center("Page " + (first / 5 + 1) + " / " + Math.max(1, (maps.size() + 4) / 5),
+                        x, y + 427, 960, 10, MUTED);
+                if (maps.isEmpty()) ui.center("Open a map or generate one below.", x, y + 300, 960, 13, ICE);
+            }
             return;
         }
         GameScreen run = game.session;
         GameWorld world = run.world;
-        boolean victory = page == Page.VICTORY;
         String title = switch (page) {
             case PAUSED -> "Paused";
             case LOST -> "Game over";
-            case VICTORY -> "Victory!";
             default -> "Level complete";
         };
-        ui.center(title, x, y + 439, 960, 31, page == Page.LOST ? RED : victory ? GOLD : ICE);
-        ui.center(victory ? "City broadcast restored" : run.level.name(), x + 275, y + 396, 410, 13, MINT);
+        ui.center(title, x, y + 439, 960, 31, page == Page.LOST ? RED : ICE);
+        ui.center(run.level.name(), x + 275, y + 396, 410, 13, MINT);
         if (page != Page.PAUSED) {
-            ui.center("Time  " + Hud.clock(world.seconds()) + "       Score  " + world.score(), x, y + 342, 960, 17, ICE);
+            ui.center("Time  " + Hud.clock(world.seconds()) + "       Score  " + world.score(), x, y + 354, 960, 17, ICE);
             ui.center("Keys  " + world.keysCollected() + "/" + run.map.count(LevelMap.KEY)
                     + "       Fragments  " + world.fragments() + "/" + run.map.count(LevelMap.FRAGMENT),
-                    x, y + 303, 960, 14, GOLD);
-            if (victory) {
-                ui.batch.draw(ui.assets.technicianFrame(PlayerAnimator.Pose.REPAIR, 0), x + 439, y + 200, 82, 80);
+                    x, y + 321, 960, 14, GOLD);
+            if (page == Page.CLEARED && run.level.index() >= 0) {
+                Campaign site = Campaign.values()[run.level.index()];
+                ui.center(site.firstLine, x + 190, y + 282, 580, 12, ICE);
+                ui.center(site.reply, x + 190, y + 258, 580, 12, MINT);
             }
         }
         ui.center(game.settings.hint(Control.RETRY) + "  Restart       Esc  "
@@ -302,7 +389,7 @@ final class MenuScreen extends ScreenAdapter {
         /** Pages through saved maps without moving the suspended camera. */
         @Override
         public boolean scrolled(float horizontal, float vertical) {
-            if (page != Page.LEVELS) return false;
+            if (page != Page.CUSTOM) return false;
             turn((int) Math.signum(vertical));
             return true;
         }
