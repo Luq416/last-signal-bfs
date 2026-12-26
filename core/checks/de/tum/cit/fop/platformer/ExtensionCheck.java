@@ -26,6 +26,7 @@ final class ExtensionCheck {
     static void verify() throws IOException {
         platforms();
         upperRoute();
+        bridgeJump();
         terrain();
         upgrades();
         archives();
@@ -194,14 +195,29 @@ final class ExtensionCheck {
         require(mixed.exitOpen(), "Both conditions met");
     }
 
+    /** Samples a full lift cycle with a single jump left from the heart on the bridge. */
+    private static void bridgeJump() throws IOException {
+        LevelMap map = load("switchyard");
+        int landed = 0;
+        for (int delay = 0; delay < 360; delay++) {
+            GameWorld world = new GameWorld(map, new GameEvents());
+            walk(world, 14);
+            for (int i = 0; i < delay; i++) world.step(0, false, false);
+            for (int i = 0; i < 110; i++) world.step(i < 46 ? -1 : 0, i == 0, false);
+            if (world.player().body.grounded && world.player().y() > 4) landed++;
+        }
+        require(landed >= PlatformMotion.HZ, "Less than one second to board the lift");
+        System.out.println("Switchyard lift boarding: " + landed + "/360");
+    }
+
     /** Takes the optional Switchyard route using only the ordinary jump. */
     private static void upperRoute() throws IOException {
         GameWorld world = new GameWorld(load("switchyard"), new GameEvents());
         for (int tick = 0; tick < 760; tick++) {
-            boolean right = tick < 123 || (tick >= 210 && tick < 320) || (tick >= 540 && tick < 636);
+            boolean right = tick < 133 || (tick >= 210 && tick < 320) || (tick >= 540 && tick < 636);
             world.step(right ? 1 : 0, tick == 91 || tick == 221 || tick == 540, false);
-            if (tick == 179) require(world.player().y() == 6, "Board upper shuttle " + world.player().x());
-            if (tick == 539) require(world.player().y() == 9, "Board upper lift " + world.player().x());
+            if (tick == 179) require(world.player().y() == 5, "Board upper shuttle " + world.player().x());
+            if (tick == 539) require(world.player().y() == 8, "Board upper lift " + world.player().x());
         }
         require(world.fragments() == 1 && world.player().y() < 9 && world.lives() == 3, "Bonus and collapse");
     }

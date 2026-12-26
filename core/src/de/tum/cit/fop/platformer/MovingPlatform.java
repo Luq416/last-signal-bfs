@@ -3,7 +3,7 @@ package de.tum.cit.fop.platformer;
 /** A one-way deck that shuttles right or up from its marker, then returns. */
 final class MovingPlatform extends GameObject {
     private static final int STEPS_PER_TILE = PlatformMotion.HZ / 2;
-    private final boolean vertical;
+    final boolean vertical;
     private final int end;
     private int phase;
     private double previous;

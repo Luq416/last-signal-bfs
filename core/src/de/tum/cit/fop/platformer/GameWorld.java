@@ -200,7 +200,6 @@ final class GameWorld implements GameObject.Contacts {
         if (keyHint > 0) keyHint--;
         if (shieldGrace > 0) shieldGrace--;
         for (Wire wire : wires) wire.advance();
-        for (MovingPlatform deck : decks) deck.advance();
         for (FragileTile panel : panels) panel.advance(level, player);
         player.input(direction, jump, drop, dash, events);
         player.update(level, events, speedSteps > 0);

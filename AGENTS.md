@@ -56,6 +56,8 @@ Last Signal 是基于 Java 17 和 libGDX 的 2D 平台游戏。停电后，维�
 
 ## 当前进度
 
+2026-12-23，阶段 5 后续微调基于 070e79b，第二关两台移动平台降低一格，升降台箭头分开显示，修复从屋顶走上升降台时穿过台面的问题。等待真人复测。
+
 个人独立版对应桌面的 `last-signal-bfs`，IDEA 显示名配置为 `personal`，远程仓库为 `Luq416/last-signal-bfs`。
 
 2026-12-23，桌面个人版 main 已完成阶段 5 实现与本机回归，起点 ac39cb3，开始时工作区干净。阶段 5 按用户要求提交至个人仓库 main。Windows 独立包由 :desktop:dist 生成到 desktop/build/libs/last-signal.jar。下一步按 README 的阶段 5 试玩指南检查手感、难度和试听，后续阶段等待用户安排。
@@ -85,6 +87,8 @@ Last Signal 是基于 Java 17 和 libGDX 的 2D 平台游戏。停电后，维�
 | 2026-12-23 | 阶段 3.5 · 关卡工具 | 文件见下。沙箱内 Git Bash 启动受限，在沙箱外根目录 `sh gradlew build` 通过，6 项执行、1 项已是最新。静态地图、16 种拼贴、字符报错及 1,000 个种子回放通过。另跑转换、检查、种子导出和 `:desktop:flowCheck`，保存 3 个随机关卡截图及地图。未真人试玩，样本未触发重试分支，未评估敌人和电线时机。 |
 | 2026-12-23 | 阶段 4 · 五站广播主线与最低要求 | 文件见下。沙箱内 Gradle 缓存锁与 Git Bash 启动受限，在沙箱外根目录 sh gradlew build 通过，最终 2 项执行、6 项已是最新。另跑 :desktop:dist、:desktop:flowCheck、独立 JAR 隐藏窗口首帧与本地音频解码。五关依次通关、三档共 3,000 次读回回放、50 轮切换、三路音乐互斥释放和九个音效调用均通过。静音测试，未真人试玩、试听、手动切焦点或点击系统对话框。 |
 | 2026-12-23 | 阶段 5 · 机关、成长、密室与独立配电关 | 文件见下。五项逐项完成后均用 gradlew.bat :core:compileJava :core:compileRegressionJava :desktop:compileJava --offline --console=plain 编译通过。沙箱限制 Gradle 缓存锁与 Git Bash，沙箱外根目录 sh gradlew build 最终通过，3 项执行、5 项已是最新。:desktop:flowCheck :desktop:dist 通过。五关零升级及双能力、两条支路、五张单关、三档 3,000 次读回与旧档迁移通过。已核对截图与 JAR。未真人试玩、试听、手动切焦点或点击系统文件对话框。 |
+| 2026-12-23 | 第二关上台难度微调 | 更新 assets/worlds/switchyard.properties、ExtensionCheck.java 和 AGENTS.md。从爱心位置左跳，360 个起跳时刻中能落稳的从 16 个增至 136 个。普通跳高处路线、五关、三档 3000 张图、sh gradlew build 和 :desktop:dist 通过。未真人试玩，旧截图仍为调整前高度。 |
+| 2026-12-23 | 升降台方向和碰撞修复 | 更新 DeviceRenderer、Actor、GameWorld、MovingPlatform、PlatformMotion 和 AGENTS.md。临时回放在 lift-yard 与可降至屋顶下方的测试图分别验证上升和下降各 10 次，均连续乘坐两周期。上下台、从下方跳起和 84 组方向与高度差组合通过。sh gradlew build、三档 3,000 次基础路线回放与 :desktop:dist 通过。未真人试玩。 |
 
 ### 阶段 5 文件清单
 

@@ -29,10 +29,12 @@ abstract class Actor extends GameObject {
         return body.y;
     }
 
-    /** Saves the previous position and reports whether a horizontal move succeeded. */
+    /** Saves the body before the player's decks advance, then resolves the same tick. */
     boolean move(LevelMap level, double run, boolean drop) {
         previousX = body.x;
         previousY = body.y;
+        // Only the player is connected to the world's moving platforms.
+        for (MovingPlatform deck : body.decks) deck.advance();
         body.step(level, run, false, drop);
         return body.x != previousX;
     }

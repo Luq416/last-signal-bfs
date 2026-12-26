@@ -8,6 +8,7 @@ final class PlatformMotion {
     static final double STEP = 1.0 / HZ;
     static final double WIDTH = 0.7;
     static final double HEIGHT = 0.9;
+    private static final double STEP_TOLERANCE = HEIGHT * 0.2;
     private static final double EPSILON = 0.00001;
     private static final double RUN_SPEED = 5.25;
     private static final double JUMP_SPEED = 10.5;
@@ -23,6 +24,8 @@ final class PlatformMotion {
     private int extraSolid = LevelMap.EMPTY;
     boolean touchedExtraSolid;
     List<MovingPlatform> decks = List.of();
+    private MovingPlatform standingOn;
+    private MovingPlatform boardingLift;
 
     /** Sets the bottom-left position and initial floor contact. */
     PlatformMotion(double x, double y, boolean grounded) {
@@ -38,10 +41,14 @@ final class PlatformMotion {
         dropSteps = source.dropSteps;
         extraSolid = source.extraSolid;
         decks = source.decks;
+        standingOn = source.standingOn;
+        boardingLift = source.boardingLift;
     }
 
     /** Applies the shared impulse after the caller authorizes a jump. */
     void startJump() {
+        standingOn = null;
+        boardingLift = null;
         verticalSpeed = JUMP_SPEED;
     }
 
@@ -55,20 +62,16 @@ final class PlatformMotion {
         touchedExtraSolid = false;
         if (jump && grounded) startJump();
         if (drop && grounded && !floorAt(level, cell(y - EPSILON), false)) dropSteps = 24;
-        MovingPlatform ride = null;
-        if (grounded && verticalSpeed <= 0 && dropSteps == 0 && !decks.isEmpty()) {
-            for (MovingPlatform deck : decks) {
-                if (Math.abs(y - deck.top(0)) < EPSILON && deck.under(x, 0)) {
-                    ride = deck;
-                    moveSideways(level, deck.left(1) - deck.left(0));
-                    break;
-                }
-            }
-        }
+        double previousX = x;
+        double previousY = y;
+        // A rising lift can overtake airborne feet near the apex, but never grab a takeoff.
+        boolean canRide = dropSteps == 0 && !(grounded && verticalSpeed > 0);
+        boolean wasGrounded = grounded;
+        if (canRide && grounded && !decks.isEmpty()) carry(level);
+        standingOn = null;
         moveSideways(level, run * RUN_SPEED * STEP);
         verticalSpeed = Math.max(-MAX_FALL_SPEED, verticalSpeed - GRAVITY * STEP);
         double nextY = y + verticalSpeed * STEP;
-        if (ride != null && ride.under(x, 1)) nextY = Math.min(nextY, ride.top(1));
         grounded = false;
         if (verticalSpeed < 0) {
             int row = cell(nextY - EPSILON);
@@ -84,20 +87,71 @@ final class PlatformMotion {
                 verticalSpeed = 0;
             }
         }
-        if (dropSteps == 0 && !decks.isEmpty()) {
+        y = nextY;
+        if (canRide && !decks.isEmpty()) {
+            landOnDeck(level, previousX, previousY, wasGrounded);
+        } else {
+            boardingLift = null;
+        }
+        if (dropSteps > 0) dropSteps--;
+    }
+
+    /** Follows the previous support before applying the player's horizontal input. */
+    private void carry(LevelMap level) {
+        if (standingOn == null) {
+            // A spawn directly on a deck has no preceding landing.
             for (MovingPlatform deck : decks) {
-                double top = deck.top(1);
-                if (y + EPSILON < deck.top(0) || nextY > top || !deck.under(x, 1)) continue;
-                // An overhanging rider may meet a neighboring ceiling. Let the lift pass through.
-                if (top > y && (floorAt(level, cell(top + EPSILON), false)
-                        || floorAt(level, cell(top + HEIGHT - EPSILON), false))) continue;
-                nextY = top;
-                verticalSpeed = 0;
-                grounded = true;
+                if (deck.under(x, 0) && Math.abs(y - deck.top(0)) <= EPSILON) {
+                    standingOn = deck;
+                    break;
+                }
             }
         }
-        y = nextY;
-        if (dropSteps > 0) dropSteps--;
+        if (standingOn == null) return;
+        if (standingOn.vertical) {
+            double top = standingOn.top(1);
+            int row = cell(top - EPSILON);
+            if (top < y && y + EPSILON >= row + 1 && floorAt(level, row, true)) return;
+            if (fitsAt(level, top)) y = top;
+        } else {
+            moveSideways(level, standingOn.left(1) - standingOn.left(0));
+        }
+    }
+
+    /** Resolves swept landings and small steps from a roof onto a lift in either direction. */
+    private void landOnDeck(LevelMap level, double previousX, double previousY, boolean wasGrounded) {
+        MovingPlatform pending = boardingLift;
+        boardingLift = null;
+        for (MovingPlatform deck : decks) {
+            if (!deck.under(x, 1)) continue;
+            double top = deck.top(1);
+            boolean crossed = previousY + EPSILON >= deck.top(0) && y <= top + EPSILON;
+            boolean walking = wasGrounded && deck.vertical && x != previousX;
+            boolean stepping = walking && (Math.abs(previousY - top) <= STEP_TOLERANCE + EPSILON
+                    || pending == deck);
+            if (!crossed && !stepping) continue;
+
+            // Keep the trailing foot on the roof until the full body clears its edge.
+            if (grounded && y > top + EPSILON) {
+                double center = deck.left(1) + (deck.width - WIDTH) / 2;
+                if (stepping && standingOn == null && Math.abs(x - center) < Math.abs(previousX - center)) {
+                    boardingLift = deck;
+                }
+                continue;
+            }
+            if (!fitsAt(level, top)) continue;
+            y = top;
+            verticalSpeed = 0;
+            grounded = true;
+            standingOn = deck;
+            boardingLift = null;
+        }
+    }
+
+    /** Prevents a lift from pushing an overhanging player through a roof or ceiling. */
+    private boolean fitsAt(LevelMap level, double top) {
+        return !floorAt(level, cell(top + EPSILON), false)
+                && !floorAt(level, cell(top + HEIGHT - EPSILON), false);
     }
 
     /** Clips movement at solid cells and the invisible left and right limits. */

@@ -11,6 +11,11 @@ final class DeviceRenderer {
     private static final int STEEL = 0x436386;
     private static final int CYAN = 0x41e7ed;
     private static final int LIGHT = 0xe6fffb;
+    private static final String[] ARROWS_UP_DOWN = {
+            "..#......#####",
+            ".###......###.",
+            "#####......#.."
+    };
     private final SpriteBatch batch;
     private final Texture pixel;
     private float left;
@@ -152,13 +157,27 @@ final class DeviceRenderer {
         box(0, 15, 16, 1, CYAN);
         box(2, 8, 3, 2, CYAN);
         box(11, 8, 3, 2, CYAN);
-        for (int i = 0; i < 3; i++) {
-            if (vertical) {
-                box(4 + i, 11 + i, 6 - 2 * i, 1, LIGHT);
-                box(9 + i, 13 - i, 6 - 2 * i, 1, LIGHT);
-            } else {
+        if (vertical) {
+            drawLiftArrows();
+        } else {
+            for (int i = 0; i < 3; i++) {
                 box(3 + i, 12 - i, 1, 1 + 2 * i, LIGHT);
                 box(12 - i, 12 - i, 1, 1 + 2 * i, LIGHT);
+            }
+        }
+    }
+
+    /** Centers the top-down pixel pattern in the lift's 14 by 5 panel using SpriteBatch's upward Y axis. */
+    private void drawLiftArrows() {
+        int startX = 1 + (14 - ARROWS_UP_DOWN[0].length()) / 2;
+        int startY = 10 + (5 - ARROWS_UP_DOWN.length) / 2;
+        for (int row = 0; row < ARROWS_UP_DOWN.length; row++) {
+            String line = ARROWS_UP_DOWN[row];
+            int y = startY + ARROWS_UP_DOWN.length - 1 - row;
+            for (int col = 0; col < line.length(); col++) {
+                if (line.charAt(col) == '#') {
+                    box(startX + col, y, 1, 1, LIGHT);
+                }
             }
         }
     }
