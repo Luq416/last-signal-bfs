@@ -26,8 +26,8 @@ final class PlayerAnimator {
     private static final double LAND_SECONDS = 0.10;
     private static final int BLINK_PERIOD = 3 * PlatformMotion.HZ;
     private static final int BLINK_DURATION = PlatformMotion.HZ / 8;
-    private Pose pose = Pose.IDLE;
-    private int index;
+    Pose pose = Pose.IDLE;
+    int index;
     private int idleTicks;
     private double runTime;
     private int landingTicks;
@@ -76,5 +76,16 @@ final class PlayerAnimator {
             Pose action = age < duration + LAND_SECONDS ? Pose.LAND : Pose.REPAIR;
             painter.technician(action, 0, right, x, exit.y());
         }
+    }
+
+    /** Detaches frame timers from a live session for persistence. */
+    PlayerAnimator copy() {
+        var result = new PlayerAnimator();
+        result.pose = pose;
+        result.index = index;
+        result.idleTicks = idleTicks;
+        result.runTime = runTime;
+        result.landingTicks = landingTicks;
+        return result;
     }
 }

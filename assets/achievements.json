@@ -1,0 +1,65 @@
+[
+  {
+    "id": "air",
+    "title": "Liftoff",
+    "goal": "Jump once",
+    "event": "JUMPED"
+  },
+  {
+    "id": "dash",
+    "title": "Afterburner",
+    "goal": "Dash once",
+    "event": "DASHED"
+  },
+  {
+    "id": "key",
+    "title": "Key keeper",
+    "goal": "Find a relay key",
+    "event": "KEY_COLLECTED"
+  },
+  {
+    "id": "signal",
+    "title": "Tuned in",
+    "goal": "Collect a signal fragment",
+    "event": "FRAGMENT_COLLECTED"
+  },
+  {
+    "id": "panel",
+    "title": "Open access",
+    "goal": "Break a wall or open the archive",
+    "event": "PANEL_OPENED"
+  },
+  {
+    "id": "shield",
+    "title": "Close call",
+    "goal": "Absorb a hit with a shield",
+    "event": "SHIELD_BROKEN"
+  },
+  {
+    "id": "finish",
+    "title": "Back online",
+    "goal": "Finish a level",
+    "event": "LEVEL_COMPLETED"
+  },
+  {
+    "id": "badge",
+    "title": "Night crew",
+    "goal": "Discover the hidden crew badge",
+    "event": "POWER_UP",
+    "reward": "BADGE"
+  },
+  {
+    "id": "tape",
+    "title": "Lost recording",
+    "goal": "Recover the hidden tape",
+    "event": "POWER_UP",
+    "reward": "TAPE"
+  },
+  {
+    "id": "lift",
+    "title": "Second wind",
+    "goal": "Unlock double jump",
+    "event": "POWER_UP",
+    "reward": "DOUBLE_JUMP"
+  }
+]

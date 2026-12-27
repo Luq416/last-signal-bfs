@@ -54,10 +54,11 @@ final class LevelCatalog {
                 if (customFile(file)) levels.put(name, new Level(file, -1));
             }
         }
-        for (String folder : List.of("worlds", "assets/worlds", "generated-worlds")) {
-            for (FileHandle file : Gdx.files.local(folder).list()) {
+        for (FileHandle folder : List.of(Gdx.files.local("worlds"), Gdx.files.local("assets/worlds"),
+                Gdx.files.local("generated-worlds"), game.files.generated())) {
+            for (FileHandle file : folder.list()) {
                 if (!customFile(file)) continue;
-                String prefix = folder.equals("generated-worlds") ? "generated/" : "";
+                String prefix = folder.name().equals("generated-worlds") ? "generated/" : "";
                 levels.put(prefix + file.name(), new Level(file, -1));
             }
         }
@@ -107,8 +108,10 @@ final class LevelCatalog {
 
     /** Shows a concise error on the active menu. */
     private void showError(Exception exception) {
-        Gdx.app.error("Last Signal", "Could not open level", exception);
-        game.menu.notice("Map error - " + exception.getMessage());
+        Gdx.app.log("Last Signal", "Could not open level: " + exception.getMessage());
+        String detail = exception instanceof IllegalArgumentException ? exception.getMessage()
+                : "File missing or unreadable. Choose another map.";
+        game.menu.notice("Map error   /   " + detail);
     }
 
     /** Saves a verified random level and opens the saved copy. */
@@ -116,7 +119,7 @@ final class LevelCatalog {
         long seed = ThreadLocalRandom.current().nextLong();
         try {
             BfsLevelGenerator.Result result = BfsLevelGenerator.generate(seed, difficulty);
-            Path folder = Gdx.files.local("generated-worlds").file().toPath();
+            Path folder = game.files.generated().file().toPath();
             Files.createDirectories(folder);
             Path target = folder.resolve("bfs-" + difficulty.name().toLowerCase(Locale.ROOT) + "-"
                     + Long.toUnsignedString(seed) + ".properties");

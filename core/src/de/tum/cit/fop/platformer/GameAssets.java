@@ -165,9 +165,9 @@ final class GameAssets implements Disposable {
             try {
                 generator = new FreeTypeFontGenerator(fontFile);
 
-                font = font(generator, 24, Color.WHITE, 0, 0);
-                buttonFont = font(generator, 32, Color.WHITE, 0, 0);
-                titleFont = font(generator, 76, Color.WHITE, 0, 0);
+                font = font(generator, 24);
+                buttonFont = font(generator, 32);
+                titleFont = font(generator, 76);
             } catch (Exception e) {
                 Gdx.app.error("PlatformerGame", "Error generating FreeType HiDPI fonts, using fallback", e);
             } finally {
@@ -195,17 +195,12 @@ final class GameAssets implements Disposable {
         return own(defaultSkin);
     }
 
-    /** Generates a filtered font with an optional drop shadow. */
-    private static BitmapFont font(FreeTypeFontGenerator generator, int size, Color color,
-                                   int offset, float opacity) {
+    /** Generates a filtered font tinted by the UI at draw time. */
+    private static BitmapFont font(FreeTypeFontGenerator generator, int size) {
         FreeTypeFontParameter options = new FreeTypeFontParameter();
         options.size = size;
-        options.color = color;
         options.minFilter = TextureFilter.Linear;
         options.magFilter = TextureFilter.Linear;
-        options.shadowOffsetX = offset;
-        options.shadowOffsetY = offset;
-        options.shadowColor = new Color(0, 0, 0, opacity);
         return generator.generateFont(options);
     }
 
@@ -219,17 +214,9 @@ final class GameAssets implements Disposable {
 
     /** Resolves assets in both a packaged game and the project directory. */
     static FileHandle resolveAsset(String path) {
-        FileHandle handle = Gdx.files.internal(path);
-        if (handle.exists()) {
-            return handle;
-        }
-        handle = Gdx.files.internal("assets/" + path);
-        if (handle.exists()) {
-            return handle;
-        }
-        handle = Gdx.files.internal("../assets/" + path);
-        if (handle.exists()) {
-            return handle;
+        for (String prefix : new String[]{"", "assets/", "../assets/"}) {
+            FileHandle handle = Gdx.files.internal(prefix + path);
+            if (handle.exists()) return handle;
         }
         return Gdx.files.internal(path);
     }

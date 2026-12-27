@@ -1,12 +1,12 @@
 package de.tum.cit.fop.platformer;
 
-/** A sentry that follows a nearby courier only across supported floor. */
+/** A sentry that follows a nearby technician only across supported floor. */
 final class AttackEnemy extends Enemy {
     private static final double RANGE = 5;
 
     /** Starts a stationary red sentry. */
     AttackEnemy(LevelMap level, LevelMap.Cell cell) {
-        super(level, cell, Sprite.ATTACK_IDLE, Sprite.ATTACK_STRIDE);
+        super(level, cell, Sprite.ATTACK_IDLE, Sprite.ATTACK_STRIDE, DamageCause.SENTRY);
     }
 
     /** Keeps the alert visible while tracking a target, even at a blocked ledge. */

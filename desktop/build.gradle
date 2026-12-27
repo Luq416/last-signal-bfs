@@ -1,3 +1,5 @@
+import java.nio.file.Files
+
 java {
     sourceCompatibility = JavaVersion.VERSION_17
     targetCompatibility = JavaVersion.VERSION_17
@@ -28,6 +30,9 @@ tasks.withType(JavaExec).configureEach {
     javaLauncher = javaToolchains.launcherFor {
         languageVersion = JavaLanguageVersion.of(17)
     }
+    if (System.getProperty("os.name").toLowerCase().contains("mac")) {
+        jvmArgs += "-XstartOnFirstThread"
+    }
 }
 
 tasks.register('run', JavaExec) {
@@ -38,10 +43,6 @@ tasks.register('run', JavaExec) {
     workingDir = rootProject.projectDir
     jvmArgs += ["--enable-native-access=ALL-UNNAMED"]
 
-    if (System.getProperty("os.name").toLowerCase().contains("mac")) {
-        // Required to run on macOS
-        jvmArgs += "-XstartOnFirstThread"
-    }
 }
 
 tasks.register('debug', JavaExec) {
@@ -83,7 +84,37 @@ tasks.register('flowCheck', JavaExec) {
     classpath = sourceSets.preview.runtimeClasspath
     mainClass = 'de.tum.cit.fop.platformer.FlowCheck'
     workingDir = rootProject.file('build/flow-check/run')
+    systemProperty 'user.home', new File(workingDir, 'account').absolutePath
     doFirst { workingDir.mkdirs() }
+}
+
+tasks.register('resumeCheck', JavaExec) {
+    group = 'verification'
+    description = 'Continue the flow check save in a second JVM.'
+    dependsOn tasks.named('flowCheck')
+    classpath = sourceSets.preview.runtimeClasspath
+    mainClass = 'de.tum.cit.fop.platformer.ResumeCheck'
+    workingDir = rootProject.file('build/flow-check/run')
+    systemProperty 'user.home', new File(workingDir, 'account').absolutePath
+}
+
+// Only test classes and the distribution are on this classpath. No source assets are available.
+tasks.register('packagedCheck', JavaExec) {
+    group = 'verification'
+    description = 'Read the level index and play all relays from a standalone distribution.'
+    dependsOn tasks.named('dist'), tasks.named('previewClasses')
+    def archive = tasks.named('dist').get().archiveFile.get().asFile
+    def sandbox = new File(System.getProperty('java.io.tmpdir'), "last-signal-${UUID.randomUUID()}")
+    def launch = new File(sandbox, 'launch')
+    def copy = new File(launch, archive.name)
+    classpath = sourceSets.preview.output + files(copy)
+    workingDir = launch
+    systemProperty 'user.home', new File(sandbox, 'account').absolutePath
+    mainClass = 'de.tum.cit.fop.platformer.PackagedCheck'
+    doFirst {
+        Files.createDirectories(launch.toPath())
+        Files.copy(archive.toPath(), copy.toPath())
+    }
 }
 
 eclipse.project.name = appName + "-desktop"

@@ -9,6 +9,7 @@ final class WorldRenderer implements GameObject.Painter {
     private static final float ACTOR_SIZE = 0.9f;
     private static final float TECHNICIAN_SCALE = (float) PlatformMotion.HEIGHT / 270;
     private static final int BOOT_PADDING = 4;
+    private final PlatformerGame game;
     private final SpriteBatch batch;
     private final GameAssets assets;
     private final CameraController camera;
@@ -19,14 +20,15 @@ final class WorldRenderer implements GameObject.Painter {
     private final DeviceRenderer devices;
 
     /** Borrows screen textures and application rendering resources. */
-    WorldRenderer(PlatformerGame game, GameAssets assets, LevelMap level, GameEvents events) {
+    WorldRenderer(PlatformerGame game, LevelMap level, GameEvents events, GameWorld world) {
+        this.game = game;
         batch = game.getSpriteBatch();
-        this.assets = assets;
+        assets = game.shared;
         this.level = level;
         camera = new CameraController(level);
         ui = game.ui;
         pixel = game.getSkin().get("white", Texture.class);
-        effects = new PlayerEffects(batch, pixel, events);
+        effects = new PlayerEffects(batch, pixel, events, world, game.settings);
         devices = new DeviceRenderer(batch, pixel);
     }
 
@@ -46,6 +48,7 @@ final class WorldRenderer implements GameObject.Painter {
         Skyline.play(ui, center);
         camera.apply(batch);
         batch.begin();
+        effects.backdrop(this, world, alpha, delta);
         for (TileObject tile : world.tiles()) {
             if (!camera.visible(tile.spawn.x())) continue;
             tile.draw(this, alpha);
@@ -78,18 +81,28 @@ final class WorldRenderer implements GameObject.Painter {
         batch.setColor(Color.WHITE);
     }
 
-    /** Adds a shrinking phase strip, warning sparks and a moving live arc to the floor cable. */
+    /** Marks each phase with a flat line, exclamation mark or zigzag, even in reduced mode. */
     private void drawWire(Wire wire) {
         int x = wire.spawn.x();
         int y = wire.spawn.y();
         float remaining = wire.remaining();
+        boolean steady = game.settings.profile().reduceFlashes;
+        batch.setColor(0.04f, 0.09f, 0.17f, 0.92f);
+        batch.draw(pixel, x, y + 0.01f, 1, 0.44f);
         switch (wire.phase()) {
-            case SAFE -> batch.setColor(0.28f, 1, 0.66f, 1);
+            case SAFE -> {
+                batch.setColor(0.28f, 1, 0.66f, 1);
+                batch.draw(pixel, x + 0.12f, y + 0.23f, 0.76f, 0.07f);
+            }
             case WARNING -> {
                 batch.setColor(1, 0.74f, 0.14f, 1);
-                for (int i = 0; i < 3; i++) {
-                    float rise = (1 - remaining + i * 0.13f) * 4 % 1;
-                    batch.draw(pixel, x + 0.18f + i * 0.28f, y + 0.3f + rise * 0.4f, 0.07f, 0.12f);
+                drawAlert(x + 0.5f, y + 0.18f);
+                batch.setColor(1, 0.74f, 0.14f, 1);
+                if (!steady) {
+                    for (int i = 0; i < 2; i++) {
+                        float rise = (1 - remaining + i * 0.13f) * 2 % 1;
+                        batch.draw(pixel, x + 0.18f + i * 0.56f, y + 0.3f + rise * 0.32f, 0.07f, 0.12f);
+                    }
                 }
             }
             case LIVE -> {
@@ -97,7 +110,7 @@ final class WorldRenderer implements GameObject.Painter {
                 batch.draw(pixel, x, y, 1, (float) wire.height);
                 batch.setColor(1, 0.95f, 0.63f, 1);
                 for (int i = 0; i < 20; i++) {
-                    int wave = (i + (int) (remaining * 48)) % 8;
+                    int wave = (i + (steady ? 0 : (int) (remaining * 24))) % 8;
                     float rise = Math.abs(wave - 4) * 0.07f;
                     batch.draw(pixel, x + i * 0.05f, y + 0.08f + rise, 0.06f, 0.11f);
                 }
@@ -165,6 +178,11 @@ final class WorldRenderer implements GameObject.Painter {
         var frame = assets.technicianFrame(pose, index);
         float width = frame.getRegionWidth() * TECHNICIAN_SCALE * (right ? 1 : -1);
         float bottom = (float) feetY - BOOT_PADDING * TECHNICIAN_SCALE;
+        Outfit tint = game.progress.data.equipped;
+        float color = batch.getPackedColor();
+        var base = batch.getColor();
+        batch.setColor(tint.red * base.r, tint.green * base.g, tint.blue * base.b, base.a);
         batch.draw(frame, (float) centerX - width / 2, bottom, width, frame.getRegionHeight() * TECHNICIAN_SCALE);
+        batch.setPackedColor(color);
     }
 }

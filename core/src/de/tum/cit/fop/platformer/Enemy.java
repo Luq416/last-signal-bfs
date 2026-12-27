@@ -3,17 +3,19 @@ package de.tum.cit.fop.platformer;
 /** Shares contact damage and terrain probes between the three enemy behaviours. */
 abstract class Enemy extends Actor {
     private static final double FRAME_TIME = 0.12;
+    private final DamageCause cause;
     private final Sprite idle;
     private final Sprite stride;
-    private double walkTime;
+    double walkTime;
 
     /** The current action, also used to draw the detection marker. */
     enum State { IDLE, PATROLLING, CHASING, BLOCKED, JUMPING }
     State state = State.IDLE;
 
     /** Assigns the two animation frames for the concrete enemy type. */
-    Enemy(LevelMap level, LevelMap.Cell cell, Sprite idle, Sprite stride) {
+    Enemy(LevelMap level, LevelMap.Cell cell, Sprite idle, Sprite stride, DamageCause cause) {
         super(level, cell);
+        this.cause = cause;
         this.idle = idle;
         this.stride = stride;
     }
@@ -37,7 +39,7 @@ abstract class Enemy extends Actor {
     /** Requests damage on body contact. */
     @Override
     void onPlayerContact(Contacts world) {
-        world.hit();
+        world.hit(cause);
     }
 
     /** Tests the wall and support just beyond the next edge. */

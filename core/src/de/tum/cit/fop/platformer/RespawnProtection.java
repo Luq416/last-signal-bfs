@@ -4,7 +4,7 @@ package de.tum.cit.fop.platformer;
 final class RespawnProtection {
     private static final int DURATION = (int) Math.round(1.5 / PlatformMotion.STEP);
     private static final int BLINK_STEPS = 12;
-    private int remaining;
+    int remaining;
 
     /** Starts on a respawn and clears on a full restart. */
     void onEvent(GameEvent event) {

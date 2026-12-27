@@ -5,9 +5,9 @@ final class MovingPlatform extends GameObject {
     private static final int STEPS_PER_TILE = PlatformMotion.HZ / 2;
     final boolean vertical;
     private final int end;
-    private int phase;
-    private double previous;
-    private double offset;
+    int phase;
+    double previous;
+    double offset;
 
     /** Reserves headroom along the rail, stopping short of walls and doors. */
     MovingPlatform(LevelMap level, LevelMap.Cell cell, boolean vertical) {

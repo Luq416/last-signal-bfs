@@ -10,6 +10,7 @@ final class GameScreen extends ScreenAdapter {
     private final WorldRenderer renderer;
     private final Hud hud;
     final GameWorld world;
+    final DeveloperConsole console;
     final LevelCatalog.Level level;
     final LevelMap map;
     private double alpha;
@@ -24,13 +25,18 @@ final class GameScreen extends ScreenAdapter {
         events.listen(game.audio::playEffect);
         input = new InputController(this, game.settings);
         world = new GameWorld(map, events, game.progress.rewards, game.progress::save);
-        renderer = new WorldRenderer(game, game.shared, map, events);
+        console = new DeveloperConsole(game, this);
+        events.listen(event -> {
+            if (!world.cheated) game.achievements.onEvent(event);
+        });
+        renderer = new WorldRenderer(game, map, events, world);
         hud = new Hud(game, map, level.index() < 0 ? null : Campaign.values()[level.index()]);
     }
 
     /** Avoids counting the frame preceding a resume as game time. */
     @Override
     public void show() {
+        console.active = false;
         firstFrame = true;
         Gdx.input.setInputProcessor(input);
         game.audio.select(AudioManager.Scene.PLAY);
@@ -65,6 +71,11 @@ final class GameScreen extends ScreenAdapter {
     /** Switches to a result screen as soon as the world stops. */
     @Override
     public void render(float delta) {
+        if (console.active) {
+            draw(0);
+            console.draw();
+            return;
+        }
         input.poll();
         if (firstFrame) delta = 0;
         firstFrame = false;
@@ -73,24 +84,40 @@ final class GameScreen extends ScreenAdapter {
         if (!world.running()) {
             MenuScreen.Page result = MenuScreen.Page.LOST;
             if (world.finished()) {
-                game.progress.finish(level.index());
+                game.progress.checkpoint(this);
                 result = level.next() != null || level.index() < 0
                         ? MenuScreen.Page.CLEARED : MenuScreen.Page.VICTORY;
+            } else {
+                game.progress.data.run = null;
+                game.progress.save();
             }
             game.menu.open(result);
-            if (world.finished() && level.index() >= 0) game.menu.notice(game.progress.warning());
         }
     }
 
     /** Draws the last world state behind menus without executing physics. */
     void draw(float delta) {
         renderer.draw(world, alpha, delta);
-        if (world.running()) hud.draw(world);
+        if (world.running()) hud.draw(world, delta);
     }
 
     /** Corrects the projection even when a menu covers this level. */
     @Override
     public void resize(int width, int height) {
         renderer.resize(width, height);
+    }
+
+    /** Hands exclusive input to the console and freezes simulation. */
+    void console() {
+        input.clear();
+        console.open();
+        Gdx.input.setInputProcessor(console);
+        game.audio.select(AudioManager.Scene.PAUSE);
+    }
+
+    /** Restores interpolation alongside the simulation. */
+    void restore(RunSnapshot run) {
+        world.restore(run);
+        alpha = world.finished() ? 1 : run.elapsed / PlatformMotion.STEP;
     }
 }

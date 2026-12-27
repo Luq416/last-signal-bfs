@@ -2,7 +2,7 @@ package de.tum.cit.fop.platformer;
 
 /** Relay key that can be picked up once per playthrough. */
 final class Key extends Trigger {
-    private boolean collected;
+    boolean collected;
 
     /** Places the key at the supplied map cell. */
     Key(LevelMap.Cell cell) {

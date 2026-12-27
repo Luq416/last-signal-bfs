@@ -10,6 +10,7 @@ final class AudioManager {
     /** One independent looping track for each playback context. */
     enum Scene { MENU, PLAY, PAUSE }
 
+    private final Sound click;
     private final Music menu;
     private final Music pause;
     private final Music level;
@@ -33,10 +34,16 @@ final class AudioManager {
         effects.put(GameEvent.PANEL_OPENED, effects.get(GameEvent.DOOR_OPENED));
         effects.put(GameEvent.POWER_UP, assets.sound("powerup"));
         effects.put(GameEvent.FRAGMENT_COLLECTED, assets.sound("coin"));
-        effects.put(GameEvent.SHIELD_BROKEN, assets.sound("click"));
+        click = assets.sound("click");
+        effects.put(GameEvent.SHIELD_BROKEN, click);
         effects.put(GameEvent.DASHED, effects.get(GameEvent.POWER_UP));
         effects.put(GameEvent.LEVEL_COMPLETED, assets.sound("win"));
         effects.put(GameEvent.GAME_OVER, assets.sound("gameover"));
+    }
+
+    /** Confirms an enabled menu action using the current effects volume. */
+    void confirm() {
+        if (settings.profile().effects > 0) click.play(settings.profile().effects / 160f, 1.25f, 0);
     }
 
     /** Plays a sound only if this transition has one. */

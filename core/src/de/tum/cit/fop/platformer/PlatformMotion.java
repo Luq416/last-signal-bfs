@@ -20,12 +20,12 @@ final class PlatformMotion {
     double verticalSpeed;
     boolean grounded;
     boolean blocked;
-    private int dropSteps;
+    int dropSteps;
     private int extraSolid = LevelMap.EMPTY;
     boolean touchedExtraSolid;
     List<MovingPlatform> decks = List.of();
-    private MovingPlatform standingOn;
-    private MovingPlatform boardingLift;
+    MovingPlatform standingOn;
+    MovingPlatform boardingLift;
 
     /** Sets the bottom-left position and initial floor contact. */
     PlatformMotion(double x, double y, boolean grounded) {

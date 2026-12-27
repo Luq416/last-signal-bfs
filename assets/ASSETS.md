@@ -82,6 +82,8 @@ The extra door and flag pieces draw behind actors. Only the base cells define th
 
 [DeviceRenderer](../core/src/de/tum/cit/fop/platformer/DeviceRenderer.java) uses the existing skin pixel in a 16-unit grid. Cyan rails carry paired direction marks. Gold warning plates turn orange and split along a growing crack. Magenta panels carry a white X. Chest chevrons point up for an air jump or forward for a longer dash. The archive shutter has three lamps. A ribbon badge and a cassette occupy separate stands. Numbered switch cabinets use Roman numerals and amber or green lights. The reset cabinet has a red R. Hidden rooms reuse the normal wall art until opened.
 
+The stage 7 interface reuses `sounds/click.ogg` for both keyboard and mouse confirmation. `AudioManager.confirm` plays it at a higher pitch than the gameplay cue and respects the effects volume. `PlayerEffects` draws dust and pickup rings with the shared white pixel before the hazards. `WorldRenderer.drawWire` uses a line, an exclamation mark and a zigzag for the three electrical phases.
+
 The door effect also plays for access panels and archive shutters. Chests and archive finds reuse the power-up effect. No new external textures or sound files are required.
 
 ---
@@ -116,4 +118,4 @@ The [source PNG](platformer/technician/technician.png) was generated with the bu
 
 `GameAssets` loads and validates the named sequences once at startup and disposes the atlas on shutdown. Each untrimmed region is 288 × 280 pixels with the foot anchor at (144, 4) measured from its lower left. `WorldRenderer` draws every pose at `0.9f / 270f` tiles per pixel. The source faces right. A negative drawing width mirrors it around the foot anchor when facing left, leaving the shared regions untouched.
 
-The [animation preview](../docs/technician.gif) and [level replay](../docs/technician-level.gif) were rendered using a temporary libGDX preview. The level replay uses the existing mechanics map, physics and HUD. The landing at the exit is a visual transition after the score freezes.
+The [animation preview](../docs/technician.gif) and [level replay](../docs/technician-level.gif) were rendered using a temporary libGDX preview. The level replay shows the earlier mechanics test map and the HUD from the animation integration stage. The landing at the exit is a visual transition after the score freezes.

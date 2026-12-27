@@ -9,6 +9,7 @@ import static de.tum.cit.fop.platformer.UiCanvas.*;
 final class Hud {
     private final UiCanvas ui;
     private final GameSettings keys;
+    private final AchievementManager achievements;
     private final List<LevelMap.Tile> targets;
     private final int fragments;
     private final Campaign site;
@@ -22,6 +23,7 @@ final class Hud {
         archive = map.count(LevelMap.SIGNAL_GATE) > 0;
         ui = game.ui;
         keys = game.settings;
+        achievements = game.achievements;
         targets = map.tiles().stream().filter(t -> t.id() == LevelMap.KEY || t.id() == LevelMap.EXIT).toList();
         fragments = map.count(LevelMap.FRAGMENT);
     }
@@ -37,94 +39,112 @@ final class Hud {
         return tenths / 10 + "." + tenths % 10 + "s";
     }
 
-    /** Draws the upper instrument strip, item status and lower control strip. */
-    void draw(GameWorld world) {
+    /** Reserves two header rows and a control strip so messages never stack over a jump. */
+    void draw(GameWorld world, float delta) {
         ui.begin();
         float w = ui.width();
-        float top = ui.height();
         float x = w / 2 - 480;
-        float y = top - 26;
-        ui.box(0, top - 52, w, 52, INK, 0.94f);
-        ui.icon(Sprite.HEART, x + 17, y - 16, 32);
-        ui.center(world.lives() + "/" + GameWorld.MAX_LIVES, x + 50, y, 52, 14, ICE);
-        ui.icon(world.exitOpen() ? Sprite.FLAG : Sprite.LOCK, x + 119, y - 16, 32);
-        ui.center(world.hasKey() ? "Key held" : world.exitOpen() ? "Open" : "Locked", x + 153, y, 98, 13, ICE);
-        ui.icon(Sprite.FRAGMENT, x + 266, y - 17, 34);
-        ui.center(world.fragments() + "/" + fragments, x + 297, y, 66, 14, ICE);
-        ui.center(clock(world.seconds()), x + 371, y, 90, 15, ICE);
-        ui.center("Score  " + world.score(), x + 471, y, 160, 14, GOLD);
+        float y = ui.height() - 26;
+        boolean large = keys.profile().largeHud;
+        float size = large ? 18 : 14;
+        ui.box(0, y - 25, w, 51, INK, 0.98f);
+        ui.box(0, y - 68, w, 43, PANEL, 0.95f);
+        ui.box(0, y - 27, w, 2, ROW);
+        ui.icon(Sprite.HEART, x + 12, y - 16, 32);
+        ui.center(world.lives() + "/" + GameWorld.MAX_LIVES, x + 45, y, 56, size, ICE);
+        ui.icon(world.hasKey() ? Sprite.KEY : world.exitOpen() ? Sprite.FLAG : Sprite.LOCK, x + 115, y - 16, 32);
+        ui.center(world.hasKey() ? "Key held" : world.exitOpen() ? "Open" : "Locked", x + 148, y, 110, size, ICE);
+        ui.icon(Sprite.FRAGMENT, x + 267, y - 16, 32);
+        ui.center(world.fragments() + "/" + fragments, x + 299, y, 66, size, ICE);
+        ui.center(clock(world.seconds()), x + 368, y, 88, size, ICE);
+        if (world.cheated) {
+            ui.center(world.god ? "God / Unranked" : "Unranked", x + 465, y + 11, 165, size - 3, RED);
+            ui.center("Score  " + world.score(), x + 465, y - 10, 165, size - 2, GOLD);
+        } else ui.center("Score  " + world.score(), x + 465, y, 165, size, GOLD);
         int cd = world.player().cooldown();
-        String dash = world.owns(Reward.LONG_DASH) ? "Long dash" : "Dash ready";
-        ui.center(cd == 0 ? dash : "Dash  " + countdown(cd), x + 648, y + 3, 134, 13, ICE);
-        ui.box(x + 650, y - 13, 130, 4, ROW);
-        ui.box(x + 650, y - 13, 130 * (1f - (float) cd / Player.DASH_COOLDOWN), 4, MINT);
+        String ready = world.owns(Reward.LONG_DASH) ? "Long dash" : "Dash ready";
+        ui.center(cd == 0 ? ready : "Dash  " + countdown(cd), x + 639, y + 4, 150, size - 1, ICE);
+        ui.box(x + 650, y - 14, 130, 4, ROW);
+        ui.box(x + 650, y - 14, 130 * (1f - (float) cd / Player.DASH_COOLDOWN), 4, MINT);
         if (!world.circuit().powered()) {
-            ui.center("Power  " + world.circuit().progress(), x + 800, y, 146, 14, GOLD);
+            ui.center("Power  " + world.circuit().progress(), x + 800, y, 146, size, GOLD);
         } else {
             arrow(world, x + 830, y);
-            ui.center(world.exitOpen() ? "EXIT" : "KEY", x + 850, y, 86, 14, MINT);
+            ui.center(world.exitOpen() ? "EXIT" : "KEY", x + 850, y, 86, size, MINT);
         }
-        if (world.speedSteps() > 0) {
-            ui.box(14, top - 101, 154, 38, INK, 0.9f);
-            ui.icon(Sprite.SPEED, 20, top - 98, 32);
-            ui.center("Speed " + countdown(world.speedSteps()), 53, top - 82, 110, 12, ICE);
-        }
-        if (world.shielded()) {
-            float left = world.speedSteps() > 0 ? 178 : 14;
-            ui.box(left, top - 101, 140, 38, INK, 0.9f);
-            ui.icon(Sprite.SHIELD, left + 6, top - 98, 32);
-            ui.center("Shield x1", left + 36, top - 82, 98, 12, ICE);
-        }
-        if (world.needsKeyHint() && world.circuit().powered()) {
-            ui.box(x + 377, top - 130, 206, 56, INK);
-            ui.icon(Sprite.KEY, x + 388, top - 118, 32);
-            ui.batch.setColor(GOLD);
-            KeyPrompt.draw(ui.batch, ui.pixel, (int) x + 434, (int) top - 117);
-            ui.batch.setColor(com.badlogic.gdx.graphics.Color.WHITE);
-        }
-        if (site != null) {
-            String hint = site.hint(world.player().x(), world.hasKey(), keys.hint(JUMP), keys.hint(DROP), keys.hint(DASH));
-            float left = w - 636;
-            ui.box(left, top - 101, 622, 38, INK, 0.94f);
-            ui.label(site.label(), left + 12, top - 82, 137, 11, MINT, Align.left);
-            ui.label(hint, left + 152, top - 82, 459, 11, ICE, Align.left);
-        }
-        if (world.circuit().present()) drawCircuit(world, w, top);
-        if (archive) {
-            String gate = world.fragments() >= SignalGate.REQUIRED ? "Open" : world.fragments() + "/3";
-            String finds = (world.owns(Reward.BADGE) ? "Badge" : "-----")
-                    + "   " + (world.owns(Reward.TAPE) ? "Tape" : "----");
-            ui.box(14, top - 136, 298, 30, INK, 0.94f);
-            ui.center("Archive  " + gate + "    /    " + finds, 18, top - 121, 290, 12, GOLD);
-        }
-        if (!world.notice().isEmpty()) {
-            ui.box(w / 2 - 200, 47, 400, 34, INK, 0.96f);
-            ui.center(world.notice(), w / 2 - 194, 64, 388, 13, GOLD);
-        }
-        ui.box(0, 0, w, 37, INK, 0.92f);
-        String hints = keys.hint(LEFT) + "/" + keys.hint(RIGHT) + " move     " + keys.hint(JUMP)
-                + (world.owns(Reward.DOUBLE_JUMP) ? " jump x2     " : " jump     ")
-                + keys.hint(DROP) + " drop     " + keys.hint(DASH) + " dash     "
-                + (hasPanels ? keys.hint(STRIKE) + " break wall     " : "")
-                + keys.hint(RETRY) + " retry     " + keys.hint(ZOOM_IN) + "/" + keys.hint(ZOOM_OUT)
-                + " zoom     " + keys.hint(PAUSE) + " pause";
-        ui.label(hints, 8, 19, w - 16, Math.min(12f, (w - 20) / hints.length()), MUTED, Align.center);
+        status(world, x, y - 47, large ? 16 : 12, delta);
+        controls(world, x, large ? 15 : 12);
         ui.end();
     }
 
-    /** Gives the ordering clue and identifies the console even when the player covers it. */
-    private void drawCircuit(GameWorld world, float w, float top) {
-        PowerCircuit circuit = world.circuit();
-        PowerSwitch station = circuit.at(world.player());
-        String action = "Stand at a switch";
-        if (station != null) {
-            action = station.id == LevelMap.RESET ? "Reset circuit"
-                    : "Switch " + (station.id - LevelMap.SWITCH_ONE + 1);
+    /** Gives damage and locked exits priority over optional radio messages. */
+    private void status(GameWorld world, float x, float y, float size, float delta) {
+        String tag = site == null ? "Custom level" : site.label();
+        String hint = world.exitOpen() ? "Reach the flag." : "Find the key, then reach the flag.";
+        double px = world.player().x();
+        double py = world.player().y();
+        if (site != null) {
+            hint = site.hint(px, world.hasKey(), keys.hint(JUMP), keys.hint(DROP), keys.hint(DASH));
+            if ((site == Campaign.SKYBRIDGE && px >= 16 && px < 23
+                    || site == Campaign.BEACON && px >= 44 && px < 47) && world.player().cooldown() > 0) {
+                hint = "Wait for Dash ready before the gap.";
+            }
         }
-        String clue = circuit.powered() ? "Power online" : "II before I. Save III for last.";
-        ui.box(w / 2 - 313, top - 102, 626, 38, INK, 0.96f);
-        ui.center(clue, w / 2 - 308, top - 83, 355, 13, MINT);
-        ui.center("[" + keys.hint(USE) + "]  " + action, w / 2 + 47, top - 83, 260, 13, GOLD);
+        if (site == Campaign.SKYBRIDGE && px >= 9 && px < 15 && py < 3.9) {
+            hint = "Use the two planks on the left to climb back up.";
+        }
+        if (hasPanels && !archive && site == null) {
+            hint = "Stand by the X, face it and press " + keys.hint(STRIKE) + ".";
+        }
+        if (archive && py < 3) {
+            hint = px < 10 ? "Face the X and press " + keys.hint(STRIKE) + ". Jump out under the planks."
+                    : "Three fragments open the gate. Jump out under the planks.";
+        }
+        if (archive && (site == null || py < 3 || px >= 20 && px < 26)) {
+            tag = (world.fragments() >= SignalGate.REQUIRED ? "Archive open" : "Archive " + world.fragments() + "/3")
+                    + (world.owns(Reward.BADGE) ? "  Badge" : "") + (world.owns(Reward.TAPE) ? "  Tape" : "");
+        }
+        if (world.speedSteps() > 0 || world.shielded()) {
+            tag = (world.shielded() ? "Shield x1   " : "")
+                    + (world.speedSteps() > 0 ? "Speed " + countdown(world.speedSteps()) : "");
+        } else {
+            String toast = world.loss() == null ? achievements.toast(delta) : "";
+            if (!toast.isEmpty()) tag = toast;
+        }
+        if (world.circuit().present()) {
+            PowerSwitch station = world.circuit().at(world.player());
+            String action = station == null ? "at switch" : station.id == LevelMap.RESET ? "reset"
+                    : "switch " + (station.id - LevelMap.SWITCH_ONE + 1);
+            hint = world.circuit().powered() ? "Power online. " + hint
+                    : "II before I. III last.    " + keys.hint(USE) + " " + action;
+        }
+        if (!world.notice().isEmpty()) hint = world.notice();
+        if (world.needsKeyHint()) hint = world.circuit().powered()
+                ? "Locked. Follow the arrow to the key." : "Locked. Restore power at the switches.";
+        DamageCause loss = world.loss();
+        if (loss != null) {
+            tag = (world.god ? "Reset" : "Life lost") + "   /   " + loss.label;
+            hint = loss.tip;
+        }
+        ui.box(x + 12, y - 10, 4, 20, loss == null ? MINT : RED);
+        ui.label(tag, x + 26, y, 279, size, loss == null ? MINT : RED, Align.left);
+        ui.label(hint, x + 318, y, 630, size, ICE, Align.left);
+    }
+
+    /** Keeps essential bindings in stable slots even when large text is selected. */
+    private void controls(GameWorld world, float x, float size) {
+        ui.box(0, 0, ui.width(), 45, INK, 0.97f);
+        String jump = world.owns(Reward.DOUBLE_JUMP) ? "jump x2" : "jump";
+        String extra = hasPanels ? keys.hint(STRIKE) + " break" : world.circuit().present()
+                ? keys.hint(USE) + " use" : keys.hint(ZOOM_IN) + "/" + keys.hint(ZOOM_OUT) + " zoom";
+        String[] hints = {keys.hint(LEFT) + "/" + keys.hint(RIGHT) + " move", keys.hint(JUMP) + " " + jump,
+                keys.hint(DROP) + " drop", keys.hint(DASH) + " dash", extra,
+                keys.hint(RETRY) + " retry", keys.hint(PAUSE) + " pause"};
+        for (int i = 0; i < hints.length; i++) {
+            float left = x + 5 + i * 136;
+            if (i > 0) ui.box(left, 13, 2, 19, ROW);
+            ui.center(hints[i], left + 6, 23, 124, size, i < 2 ? MINT : ICE);
+        }
     }
 
     /** Chooses the nearest eligible key or flag and rotates the pointer toward its center. */

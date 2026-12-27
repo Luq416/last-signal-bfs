@@ -14,7 +14,8 @@ enum Control {
     ZOOM_IN("Zoom in", Keys.EQUALS),
     ZOOM_OUT("Zoom out", Keys.MINUS),
     STRIKE("Break wall", Keys.F),
-    USE("Use switch", Keys.E);
+    USE("Use switch", Keys.E),
+    CONSOLE("Console", Keys.F1);
 
     final String label;
     private final int[] defaults;

@@ -79,7 +79,7 @@ final class ExtensionCheck {
         }
         require(world.player().x() > basic.player().x() + 1
                 && world.player().cooldown() == basic.player().cooldown(), "Long dash");
-        world.hit();
+        world.hit(DamageCause.SPIKES);
         world.step(0, false, false);
         require(world.lives() == 2, "Respawn");
         for (int i = 0; i < 30; i++) world.step(0, false, false, i == 0);

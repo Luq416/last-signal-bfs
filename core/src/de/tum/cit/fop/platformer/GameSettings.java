@@ -6,11 +6,13 @@ import com.badlogic.gdx.utils.Json;
 import com.badlogic.gdx.utils.JsonReader;
 import com.badlogic.gdx.utils.JsonValue;
 import com.badlogic.gdx.utils.JsonWriter;
+import java.io.IOException;
 import java.util.Arrays;
 
 /** Validates the complete profile before applying any saved option. */
 final class GameSettings {
     private final FileHandle file;
+    private boolean preserveOriginal;
     private final Json json = new Json();
     private Profile data;
     private String notice = "";
@@ -20,6 +22,9 @@ final class GameSettings {
         public int music = 25;
         public int effects = 50;
         public boolean fullscreen;
+        public boolean screenShake = true;
+        public boolean reduceFlashes;
+        public boolean largeHud;
         public int[][] keys = Arrays.stream(Control.values()).map(Control::defaults).toArray(int[][]::new);
     }
 
@@ -39,6 +44,7 @@ final class GameSettings {
             validate(root);
             data = json.readValue(Profile.class, root);
         } catch (RuntimeException error) {
+            preserveOriginal = true;
             notice = "Settings file damaged. Defaults restored.";
         }
     }
@@ -49,6 +55,9 @@ final class GameSettings {
         for (String field : new String[]{"music", "effects"}) {
             JsonValue volume = root.get(field);
             if (!volume.isLong() || volume.asLong() < 0 || volume.asLong() > 100) throw new IllegalArgumentException();
+        }
+        for (String option : new String[]{"screenShake", "reduceFlashes", "largeHud"}) {
+            if (root.has(option) && !root.get(option).isBoolean()) throw new IllegalArgumentException();
         }
         JsonValue rows = root.get("keys");
         if (!rows.isArray() || rows.size < Control.STRIKE.ordinal() || rows.size > data.keys.length) {
@@ -89,9 +98,13 @@ final class GameSettings {
     /** Persists the active settings and exposes any write failure to the menu. */
     void save() {
         try {
-            file.writeString(json.prettyPrint(data), false, "UTF-8");
+            if (preserveOriginal) {
+                PlayerFiles.backUp(file);
+                preserveOriginal = false;
+            }
+            PlayerFiles.write(file.file().toPath(), json.prettyPrint(data));
             notice = "";
-        } catch (RuntimeException error) {
+        } catch (IOException | RuntimeException error) {
             notice = "Could not save settings. Changes apply for this session.";
         }
     }
@@ -106,7 +119,7 @@ final class GameSettings {
         return data;
     }
 
-    /** Restores all keys, audio levels and windowed mode. */
+    /** Restores keys, audio, accessibility defaults and windowed mode. */
     void reset() {
         data = new Profile();
     }

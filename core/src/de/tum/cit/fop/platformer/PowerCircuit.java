@@ -60,4 +60,16 @@ final class PowerCircuit {
         }
         return powered() ? "Power restored" : "Connected   /   " + progress();
     }
+
+    /** Counts the correctly connected prefix of the puzzle. */
+    int connected() {
+        return connected;
+    }
+
+    /** Rebuilds the switch lights without firing another activation. */
+    void restore(int count) {
+        var active = sequence.subList(0, count);
+        connected = count;
+        for (PowerSwitch station : stations) station.live = active.contains(station.id);
+    }
 }

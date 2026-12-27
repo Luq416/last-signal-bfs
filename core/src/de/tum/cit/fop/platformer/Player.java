@@ -4,7 +4,7 @@ import java.util.Set;
 
 /** Handles jumps, ledge grace and short, collision-limited bursts of horizontal speed. */
 final class Player extends Actor {
-    private final PlayerAnimator animator = new PlayerAnimator();
+    PlayerAnimator animator = new PlayerAnimator();
     static final int DASH_COOLDOWN = PlatformMotion.HZ;
     private static final int DASH_DURATION = (int) Math.round(0.15 / PlatformMotion.STEP);
     private static final double DASH_FACTOR = 3;
@@ -12,14 +12,14 @@ final class Player extends Actor {
     private static final int JUMP_BUFFER_STEPS = (int) Math.round(0.10 / PlatformMotion.STEP);
     private static final int COYOTE_STEPS = (int) Math.round(0.08 / PlatformMotion.STEP);
     private int direction;
-    private int jumpBuffer;
-    private int coyoteSteps;
+    int jumpBuffer;
+    int coyoteSteps;
     private boolean dropPending;
-    private int dashDirection;
-    private int dashRemaining;
-    private int cooldown;
+    int dashDirection;
+    int dashRemaining;
+    int cooldown;
     private boolean doubleJump;
-    private boolean airJumpUsed;
+    boolean airJumpUsed;
     private boolean longDash;
 
     /** Applies acquired upgrades without refilling an already spent air jump. */
@@ -51,7 +51,7 @@ final class Player extends Actor {
         return cooldown;
     }
 
-    /** Reports whether the burst is still propelling the courier. */
+    /** Reports whether the burst is still propelling the technician. */
     boolean dashing() {
         return dashRemaining > 0;
     }
@@ -73,6 +73,7 @@ final class Player extends Actor {
         int heading = dashing() ? dashDirection : direction;
         double factor = dashing() ? DASH_FACTOR : boosted ? SPEED_FACTOR : 1;
         boolean moved = move(level, heading * factor, dropPending && !jump);
+        if (!wasGrounded && body.grounded) events.emit(GameEvent.LANDED);
         face(moved ? heading : 0);
         animator.step(body, wasGrounded, moved && heading != 0, dashing(), factor);
         if (dashing()) dashRemaining = body.blocked ? 0 : dashRemaining - 1;

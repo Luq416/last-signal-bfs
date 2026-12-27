@@ -16,6 +16,6 @@ final class Trap extends Trigger {
     /** Requests one hit while the player overlaps the spikes. */
     @Override
     void onPlayerContact(Contacts world) {
-        world.hit();
+        world.hit(DamageCause.SPIKES);
     }
 }

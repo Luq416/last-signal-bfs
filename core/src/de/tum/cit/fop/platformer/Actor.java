@@ -3,9 +3,9 @@ package de.tum.cit.fop.platformer;
 /** Shared movement, facing and interpolation for the player and enemies. */
 abstract class Actor extends GameObject {
     final PlatformMotion body;
-    private double previousX;
-    private double previousY;
-    private boolean facingRight = true;
+    double previousX;
+    double previousY;
+    boolean facingRight = true;
 
     /** Starts centered in the spawn cell with matching render and physics positions. */
     Actor(LevelMap level, LevelMap.Cell cell) {

@@ -27,16 +27,64 @@ public final class FlowCheck extends ApplicationAdapter {
     private final Set<Music> playing = new HashSet<>();
     private final Set<String> heard = new HashSet<>();
     private String trackName;
+    private int clicks;
     private int streams;
     private int released;
     private int phase;
     private int frames;
     private boolean drawing;
 
+    /** Verifies byte-for-byte recovery of a broken text fixture before discarding the test copy. */
+    private static void checkBackup(FileHandle original, String expected) {
+        for (FileHandle candidate : original.parent().list(".bak")) {
+            if (candidate.name().startsWith(original.name() + "-") && candidate.readString().equals(expected)) {
+                candidate.delete();
+                return;
+            }
+        }
+        throw new AssertionError("Missing recovery copy of " + original);
+    }
+
+    /** Exercises missing files, legacy migration and strict option types in the test account. */
+    private void fileChecks() {
+        FileHandle absent = game.files.profile("unused.json");
+        absent.delete();
+        require(new CampaignProgress(absent).warning().isEmpty() && !absent.exists(), "Missing save");
+        var defaults = new GameSettings(absent);
+        require(defaults.notice().isEmpty() && absent.exists() && defaults.profile().screenShake
+                && !defaults.profile().reduceFlashes && !defaults.profile().largeHud, "Missing settings");
+        absent.writeString(absent.readString().replace("false", "12"), false);
+        String damaged = absent.readString();
+        GameSettings recovered = new GameSettings(absent);
+        require(!recovered.notice().isEmpty(), "Damaged settings type");
+        recovered.save();
+        checkBackup(absent, damaged);
+        absent.writeString("{bad", false);
+        CampaignProgress recoveredSave = new CampaignProgress(absent);
+        require(!recoveredSave.warning().isEmpty(), "Damaged progress");
+        recoveredSave.save();
+        checkBackup(absent, "{bad");
+        require(new CampaignProgress(absent).warning().isEmpty(), "Fresh save unreadable");
+        absent.delete();
+        FileHandle old = Gdx.files.local("migration-test.json");
+        old.writeString("2", false);
+        FileHandle target = game.files.profile(old.name());
+        target.delete();
+        target = game.files.profile(old.name());
+        require(new CampaignProgress(target).completed() == 2, "Migration failed");
+        old.writeString("3", false);
+        require(new CampaignProgress(game.files.profile(old.name())).completed() == 2
+                && old.readString().equals("3"), "Existing profile overwritten");
+        old.delete();
+        target.delete();
+    }
+
     /** Opens the initial small window without requiring audio hardware. */
     public static void main(String[] args) {
         require(Path.of("").toAbsolutePath().endsWith(Path.of("build", "flow-check", "run")),
                 "Use the :desktop:flowCheck task to isolate test settings");
+        require(Path.of(System.getProperty("user.home")).equals(Path.of("account").toAbsolutePath()),
+                "Use the isolated account configured by Gradle");
         var config = new Lwjgl3ApplicationConfiguration();
         config.setTitle("Last Signal | Layout check");
         config.setInitialVisible(false);
@@ -76,7 +124,10 @@ public final class FlowCheck extends ApplicationAdapter {
     private Sound effect(Sound sound, String name) {
         return (Sound) Proxy.newProxyInstance(Sound.class.getClassLoader(), new Class<?>[]{Sound.class},
                 (proxy, method, args) -> {
-                    if (method.getName().equals("play")) heard.add(name);
+                    if (method.getName().equals("play")) {
+                    heard.add(name);
+                    if (name.equals("click.ogg") && args.length == 3) clicks++;
+                }
                     return method.invoke(sound, args);
                 });
     }
@@ -91,13 +142,17 @@ public final class FlowCheck extends ApplicationAdapter {
                     if (value instanceof Sound sound) return effect(sound, ((FileHandle) args[0]).name());
                     return value instanceof Music music ? track(music, ((FileHandle) args[0]).name()) : value;
                 });
-        Gdx.files.local("settings.json").writeString("{bad", false);
-        var progress = Gdx.files.local("progress.json");
+        fileChecks();
+        game.files.profile("settings.json").writeString("{bad", false);
+        var progress = game.files.profile("progress.json");
         progress.writeString("999", false);
         require(!new CampaignProgress(progress).available(1), "Damaged progress unlocked the city");
         progress.writeString("3", false);
         var legacy = new CampaignProgress(progress);
         require(legacy.completed() == 3 && legacy.rewards.isEmpty(), "Legacy save");
+        progress.writeString("{\"completed\":2,\"rewards\":[\"TAPE\"]}", false);
+        var previous = new CampaignProgress(progress);
+        require(previous.completed() == 2 && previous.rewards.contains(Reward.TAPE), "Stage 5 migration");
         var oldKeys = Gdx.files.local("legacy.json");
         oldKeys.writeString("{music:30,effects:45,fullscreen:false,keys:[[29,21],[32,22],[34,51,19],"
                 + "[47,20],[59,60],[46],[111],[70],[69]]}", false);
@@ -161,6 +216,7 @@ public final class FlowCheck extends ApplicationAdapter {
                 }
                 case 4 -> {
                     transitions();
+                    profileChecks();
                     Gdx.app.exit();
                 }
                 default -> { }
@@ -196,35 +252,84 @@ public final class FlowCheck extends ApplicationAdapter {
         }
     }
 
+    /** Rejects bad imports without replacing a paused session or changing the menu. */
+    private void invalidMaps() {
+        GameScreen old = game.session;
+        FileHandle bad = Gdx.files.local("invalid-test.properties");
+        bad.delete();
+        for (String text : new String[]{null, "", "2,1=2", "0,0=3", "oops=1", "2147483647,0=2\n0,0=3"}) {
+            if (text != null) bad.writeString(text, false);
+            game.levels.open(new LevelCatalog.Level(bad, -1));
+            require(game.getScreen() == game.menu && game.session == old, "Invalid map replaced a run");
+        }
+        capture("map-error");
+        bad.delete();
+        System.out.println("Passed: missing, empty, incomplete, malformed and overflowing maps");
+    }
+
     /** Covers key conflicts, JSON persistence and actual control hints. */
     private void small() {
         capture("small-home");
+        require(clicks == 0, "Unexpected button sound");
         click(150, 152);
         capture("small-settings");
-        click(310, 319);
+        click(310, 341);
         key(Keys.A);
         require(game.settings.action(Keys.SPACE) == Control.JUMP, "Conflict replaced jump");
         capture("conflict");
-        click(310, 319);
+        click(310, 341);
         key(Keys.J);
-        click(800, 358);
-        click(622, 270);
-        GameSettings saved = new GameSettings(Gdx.files.local("settings.json"));
+        click(800, 433);
+        click(622, 380);
+        click(714, 284);
+        click(714, 242);
+        click(714, 200);
+        capture("accessibility");
+        GameSettings saved = new GameSettings(game.files.profile("settings.json"));
         require(saved.action(Keys.J) == Control.JUMP && saved.profile().music == 30
-                && saved.profile().effects == 45 && saved.notice().isEmpty(), "JSON round trip");
+                && saved.profile().effects == 45 && saved.notice().isEmpty()
+                && !saved.profile().screenShake && saved.profile().reduceFlashes && saved.profile().largeHud, "JSON round trip");
         key(Keys.ESCAPE);
         key(Keys.ENTER);
         capture("intro");
         key(Keys.ENTER);
         require(trackName.equals("background.mp3"), "No gameplay track");
-        capture("small-game");
+        capture("large-hud");
+        var events = new GameEvents();
+        var effects = new PlayerEffects(game.getSpriteBatch(), game.getSkin().get("white", Texture.class),
+                events, game.session.world, game.settings);
+        events.emit(GameEvent.LIFE_LOST);
+        require(effects.shake(143) == 0, "Disabled camera shake");
+        require(clicks > 0, "Mouse button sound");
+        int before = clicks;
+        key(Keys.ESCAPE);
+        key(Keys.ENTER);
+        require(clicks == before + 1, "Keyboard button sound");
+        game.session.render(0);
         key(Keys.J);
         game.session.render(1f / 60);
         require(game.session.world.player().body.verticalSpeed > 0, "Rebound jump");
         key(Keys.ESCAPE);
         click(480, 212);
         click(720, 153);
-        require(game.settings.action(Keys.SPACE) == Control.JUMP, "Defaults");
+        require(game.settings.action(Keys.SPACE) == Control.JUMP && game.settings.profile().screenShake
+                && !game.settings.profile().largeHud && !game.settings.profile().reduceFlashes, "Defaults");
+        require(effects.shake(143) > 0, "Default camera shake");
+        key(Keys.ESCAPE);
+        key(Keys.ESCAPE);
+        game.session.restart();
+        game.session.draw(2.1f);
+        capture("small-game");
+        for (int tick = 0; tick < 34; tick++) game.session.world.step(1, false, false);
+        for (int tick = 0; tick < 100; tick++) game.session.world.step(0, tick == 0, false);
+        game.session.draw(0.1f);
+        capture("landing");
+        game.session.restart();
+        for (int tick = 0; tick < 60; tick++) game.session.world.step(1, false, false);
+        require(game.session.world.fragments() == 1, "First pickup");
+        game.session.draw(0.15f);
+        capture("pickup");
+        game.session.restart();
         key(Keys.ESCAPE);
         click(480, 261);
         capture("small-levels");
@@ -236,6 +341,7 @@ public final class FlowCheck extends ApplicationAdapter {
                 && custom.stream().noneMatch(level -> level.name().startsWith("test-")
                 || level.name().equals("beacon") || level.index() >= 0), "Custom list leaked campaign or fixtures");
         capture("custom");
+        invalidMaps();
         key(Keys.ESCAPE);
         key(Keys.ESCAPE);
         require(trackName.equals("standby.wav"), "Back did not return to pause");
@@ -263,9 +369,14 @@ public final class FlowCheck extends ApplicationAdapter {
         game.pause();
         require(game.getScreen() == game.menu && trackName.equals("standby.wav"), "Focus loss did not pause");
         capture("wide-pause");
+        compareSave(world);
         click(480, 212);
         require(trackName.equals("standby.wav"), "Settings interrupted pause music");
-        for (int i = 0; i < 30; i++) game.getScreen().render(0.1f);
+        var json = new com.badlogic.gdx.utils.Json();
+        String paused = json.toJson(world.snapshot());
+        for (int i = 0; i < 60; i++) game.getScreen().render(60f);
+        require(paused.equals(json.toJson(world.snapshot())), "World advanced during one simulated hour");
+        System.out.println("Passed: simulated hour paused, unchanged snapshot");
         key(Keys.ESCAPE);
         click(480, 163);
         click(180, 302);
@@ -350,6 +461,11 @@ public final class FlowCheck extends ApplicationAdapter {
         for (Campaign site : Campaign.values()) {
             require(game.session.level.index() == site.ordinal(), "Unexpected relay " + site);
             if (site == Campaign.SWITCHYARD) {
+                for (int i = 0; i < 900 && game.session.world.loss() == null; i++) {
+                    game.session.world.step(1, false, false);
+                }
+                require(game.session.world.loss() == DamageCause.SPIKES, "Missing respawn explanation");
+                capture("life-lost");
                 for (int i = 0; i < 2000; i++) game.session.world.step(1, false, false);
                 game.session.render(0);
                 require(game.session.world.lives() == 0 && game.progress.completed() == 1, "Game over");
@@ -358,6 +474,16 @@ public final class FlowCheck extends ApplicationAdapter {
                 require(game.session.world.lives() == 3, "Replay");
             }
             capture("start-" + site.file);
+            if (site == Campaign.SUBSTATION) {
+                game.session.world.teleport(16, 4);
+                for (int i = 0; i <= 360; i++) {
+                    if (i == 0) capture("wire-safe");
+                    if (i == 240) capture("wire-warning");
+                    if (i == 360) capture("wire-live");
+                    game.session.world.step(0, false, false);
+                }
+                game.session.restart();
+            }
             if (site == Campaign.SKYBRIDGE) {
                 for (int i = 0; i < 448; i++) game.session.world.step(1, false, false);
                 capture("dash-lesson");
@@ -365,10 +491,13 @@ public final class FlowCheck extends ApplicationAdapter {
             }
             CampaignCheck.play(site, game.session.world);
             game.session.render(0);
-            var saved = new CampaignProgress(Gdx.files.local("progress.json"));
+            var saved = new CampaignProgress(game.files.profile("progress.json"));
             require(saved.completed() == site.ordinal() + 1 && !saved.available(site.ordinal() + 2),
                     "Progress was not saved sequentially");
             if (site == Campaign.BEACON) break;
+            game.menu.render(0.32f);
+            if (site == Campaign.FIRST_LIGHT) capture("relay-link");
+            game.menu.render(0.5f);
             capture(site == Campaign.FIRST_LIGHT ? "complete" : "after-" + site.file);
             click(480, 218);
         }
@@ -376,6 +505,11 @@ public final class FlowCheck extends ApplicationAdapter {
         capture("victory");
         click(200, 158);
         capture("restored");
+        int bank = game.progress.data.balance;
+        click(180, 302);
+        key(Keys.ESCAPE);
+        require(game.progress.data.balance == bank && game.progress.data.boards.get(5).entries.size() == 1,
+                "Repeated result payment");
         click(150, 202);
         capture("all-online");
         click(480, 211);
@@ -386,7 +520,7 @@ public final class FlowCheck extends ApplicationAdapter {
         for (int i = 0; i < 20; i++) game.session.world.step(-1, false, false);
         game.levels.open(LevelCatalog.story(1));
         for (int i = 0; i < 20; i++) game.session.world.step(-1, false, false);
-        var profile = new CampaignProgress(Gdx.files.local("progress.json"));
+        var profile = new CampaignProgress(game.files.profile("progress.json"));
         require(profile.completed() == 5 && profile.rewards.contains(Reward.DOUBLE_JUMP)
                 && profile.rewards.contains(Reward.LONG_DASH), "Chest save across relays");
         extensions();
@@ -409,11 +543,15 @@ public final class FlowCheck extends ApplicationAdapter {
         GameWorld world = example("lift-yard");
         for (int i = 0; i < 140; i++) world.step(i < 96 ? 1 : 0, i == 0, false);
         capture("riding");
+        game.progress.checkpoint(game.session);
+        compareSave(world);
         example("workshop");
         world = example("fault-line");
         ExtensionCheck.walk(world, 5);
         for (int i = 0; i < 45; i++) world.step(0, false, false);
         capture("cracking");
+        game.progress.checkpoint(game.session);
+        compareSave(world);
         key(Keys.R);
         for (int i = 0; i < 220; i++) world.step(1, false, false);
         key(Keys.F);
@@ -426,14 +564,18 @@ public final class FlowCheck extends ApplicationAdapter {
         key(Keys.F);
         game.session.render(1f / 60);
         capture("badge");
+        game.progress.checkpoint(game.session);
+        compareSave(world);
         ExtensionCheck.walk(world, 2);
         ExtensionCheck.walk(world, 5);
         for (int i = 0; i < 100; i++) world.step(0, i == 0, false);
         ExtensionCheck.walk(world, 15);
         for (int i = 0; i < 100; i++) world.step(0, false, i == 0);
         capture("tape");
+        game.progress.checkpoint(game.session);
+        compareSave(world);
         ExtensionCheck.walk(world, 20);
-        var now = new CampaignProgress(Gdx.files.local("progress.json"));
+        var now = new CampaignProgress(game.files.profile("progress.json"));
         require(now.completed() == 5 && now.rewards.size() == 4, "Persistent collection");
         world = example("power-room");
         for (int column : new int[]{11, 4, 8}) {
@@ -447,6 +589,8 @@ public final class FlowCheck extends ApplicationAdapter {
         }
         require(world.exitOpen(), "Use key did not restore power");
         capture("powered");
+        game.progress.checkpoint(game.session);
+        compareSave(world);
         System.out.println("Passed: legacy saves, extended controls, all four finds and power room");
     }
 
@@ -456,5 +600,122 @@ public final class FlowCheck extends ApplicationAdapter {
         game.dispose();
         require(released == 3 && playing.isEmpty(), "Music leaked");
         System.out.println("Passed: three scene tracks released, no simultaneous playback");
+    }
+
+    /** Compares every saved field before and after identical input on an independent reload. */
+    private void compareSave(GameWorld source) {
+        var profile = new CampaignProgress(game.files.profile("progress.json"));
+        require(profile.warning().isEmpty() && profile.data.run != null, "Unreadable checkpoint");
+        var copy = new GameWorld(profile.map(), new GameEvents(), profile.rewards, () -> { });
+        copy.restore(profile.data.run);
+        var original = new GameWorld(game.session.map, new GameEvents(), game.progress.rewards.clone(), () -> { });
+        original.restore(source.snapshot());
+        var json = new com.badlogic.gdx.utils.Json();
+        json.setUsePrototypes(false);
+        for (int step = 0; step <= 240; step++) {
+            if (step % 30 == 0) require(json.toJson(original.snapshot()).equals(json.toJson(copy.snapshot())),
+                    "Checkpoint drift at " + step + " in " + game.session.level.name());
+            original.step(0, step == 120, false);
+            copy.step(0, step == 120, false);
+        }
+    }
+
+    /** Types a line through the actual modal input processor. */
+    private static void command(String text) {
+        for (char c : text.toCharArray()) Gdx.input.getInputProcessor().keyTyped(c);
+        key(Keys.ENTER);
+    }
+
+    /** Covers the profile screens, console, ranks, corruption and both reset decisions. */
+    private void profileChecks() {
+        var file = game.files.profile("progress.json");
+        var profile = game.progress;
+        require(profile.unlocked.size() == 10 && profile.data.boards.size() == 6, "Goals and boards");
+        key(Keys.ESCAPE);
+        click(480, 163);
+        click(677, 73);
+        capture("achievements");
+        key(Keys.ESCAPE);
+        click(850, 73);
+        click(630, 96);
+        capture("leaderboard");
+        key(Keys.ESCAPE);
+        click(530, 73);
+        int balance = profile.data.balance;
+        click(480, 257);
+        click(480, 257);
+        capture("shop");
+        var loaded = new CampaignProgress(file);
+        require(loaded.data.balance == balance - 2 && loaded.data.equipped == Outfit.ARCTIC
+                && loaded.owned.contains(Outfit.ARCTIC), "Persistent single purchase");
+        key(Keys.ESCAPE);
+        click(180, 302);
+        var world = game.session.world;
+        var before = world.snapshot();
+        require(game.settings.bind(Control.CONSOLE, 0, Keys.K).isEmpty(), "Console binding");
+        Gdx.input.getInputProcessor().keyDown(Keys.K);
+        Gdx.input.getInputProcessor().keyTyped('k');
+        Gdx.input.getInputProcessor().keyUp(Keys.K);
+        require(game.session.console.active, "Rebound console shortcut");
+        require(game.settings.bind(Control.CONSOLE, 0, Keys.F1).isEmpty(), "Restore console binding");
+        command("help");
+        capture("console");
+        game.session.render(1);
+        command("set lives -1");
+        command("teleport 0 0");
+        command("bad");
+        require(!world.cheated && world.snapshot().ticks == before.ticks && world.lives() == before.lives,
+                "Invalid command or console advanced world");
+        command("god");
+        command("set lives 5");
+        command("give shield");
+        require(world.cheated && world.god && world.shielded() && world.lives() == 5, "Commands");
+        command("level 1");
+        require(game.session.level.index() == 0 && game.session.world.cheated, "Practice relay");
+        key(Keys.R);
+        key(Keys.F1);
+        command("give key");
+        var exit = game.session.map.first(LevelMap.EXIT);
+        command("teleport " + exit.x() + " " + exit.y());
+        key(Keys.ESCAPE);
+        game.session.render(0);
+        game.session.render(0.02f);
+        loaded = new CampaignProgress(file);
+        require(loaded.data.run.cheated && loaded.data.run.exitX == exit.x()
+                && loaded.data.boards.get(1).entries.size() == 1, "Cheat ranked");
+        var sample = loaded.data.run;
+        sample.cheated = false;
+        for (int i = 12; i >= 0; i--) {
+            sample.score = 9000;
+            sample.ticks = i;
+            Leaderboard.record(loaded.data.boards, sample, "sample");
+        }
+        var entries = loaded.data.boards.get(1).entries;
+        require(entries.size() == 10 && entries.get(9).ticks == 9, "Top ten tie ordering");
+        file.writeString(file.readString().replace("\"completed\":5", "\"completed\":2"), false);
+        require(!new CampaignProgress(file).warning().isEmpty(), "Damaged value accepted");
+        file.writeString("{bad", false);
+        require(!new CampaignProgress(file).warning().isEmpty(), "Broken JSON accepted");
+        profile.save();
+        key(Keys.ESCAPE);
+        click(150, 152);
+        click(200, 74);
+        capture("clear-save");
+        key(Keys.ENTER);
+        require(game.progress.completed() == 5, "Default action erased save");
+        click(200, 74);
+        click(480, 182);
+        loaded = new CampaignProgress(file);
+        require(game.session == null && loaded.warning().isEmpty() && loaded.data.run == null
+                && loaded.completed() == 0 && loaded.rewards.isEmpty() && loaded.unlocked.isEmpty()
+                && loaded.data.boards.isEmpty() && loaded.owned.size() == 1, "Incomplete reset");
+        var last = example("lift-yard");
+        for (int i = 0; i < 140; i++) last.step(i < 96 ? 1 : 0, i == 0, false);
+        key(Keys.F1);
+        command("god");
+        key(Keys.ESCAPE);
+        key(Keys.ESCAPE);
+        click(480, 163);
+        System.out.println("Passed: goals, shop, console, top ten, corruption, reset, pause save");
     }
 }

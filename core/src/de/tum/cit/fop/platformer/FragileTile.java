@@ -2,9 +2,9 @@ package de.tum.cit.fop.platformer;
 
 /** A solid maintenance panel that breaks from a tool strike or foot pressure. */
 final class FragileTile extends TileObject {
-    private static final int DELAY = PlatformMotion.HZ * 3 / 4;
+    static final int DELAY = PlatformMotion.HZ * 3 / 4;
     private final boolean wall;
-    private int age;
+    int age;
 
     /** Distinguishes reinforced access panels from unstable floor plates. */
     FragileTile(LevelMap.Cell cell, boolean wall) {

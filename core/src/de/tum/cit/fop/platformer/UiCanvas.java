@@ -3,6 +3,7 @@ package de.tum.cit.fop.platformer;
 import com.badlogic.gdx.graphics.Color;
 import com.badlogic.gdx.graphics.Texture;
 import com.badlogic.gdx.graphics.g2d.BitmapFont;
+import com.badlogic.gdx.graphics.g2d.GlyphLayout;
 import com.badlogic.gdx.graphics.g2d.SpriteBatch;
 import com.badlogic.gdx.math.Vector2;
 import com.badlogic.gdx.utils.Align;
@@ -21,6 +22,7 @@ final class UiCanvas {
     final SpriteBatch batch;
     final Texture pixel;
     final GameAssets assets;
+    private final GlyphLayout measure = new GlyphLayout();
     private final BitmapFont text;
     private final BitmapFont heading;
     private final BitmapFont title;
@@ -80,6 +82,13 @@ final class UiCanvas {
         batch.setColor(Color.WHITE);
     }
 
+    /** Frames each overlay with the same dark edge and narrow radio status strip. */
+    void panel(float x, float y, float width, float height, Color accent) {
+        box(x - 2, y - 3, width + 4, height + 5, INK, 0.9f);
+        box(x, y, width, height, PANEL, 0.99f);
+        box(x, y + height - 3, width, 3, accent);
+    }
+
     /** Draws a line between two logical pixel positions. */
     void line(float x, float y, float endX, float endY, float weight, Color color) {
         float dx = endX - x;
@@ -95,6 +104,12 @@ final class UiCanvas {
         BitmapFont font = size > 24 ? title : size > 16 ? heading : text;
         font.getData().setScale(1);
         font.getData().setScale(size / font.getCapHeight());
+        measure.setText(font, value);
+        if (measure.width > width - 2) {
+            float factor = Math.max(0.78f, (width - 2) / measure.width);
+            font.getData().setScale(font.getScaleX() * factor);
+            size *= factor;
+        }
         font.setColor(color);
         font.draw(batch, value, x, y + size / 2, 0, value.length(), width, alignment, false, "...");
     }

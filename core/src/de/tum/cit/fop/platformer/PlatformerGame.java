@@ -9,6 +9,7 @@ import games.spooky.gdx.nativefilechooser.NativeFileChooser;
 
 /** Owns shared resources, a reusable menu and at most one suspended game. */
 public class PlatformerGame extends Game {
+    final PlayerFiles files = new PlayerFiles();
     final GameAssets shared = new GameAssets();
     final LevelCatalog levels = new LevelCatalog(this);
     private final NativeFileChooser fileChooser;
@@ -18,6 +19,7 @@ public class PlatformerGame extends Game {
     private int windowHeight;
     GameSettings settings;
     CampaignProgress progress;
+    AchievementManager achievements;
     AudioManager audio;
     UiCanvas ui;
     MenuScreen menu;
@@ -31,17 +33,25 @@ public class PlatformerGame extends Game {
     /** Creates all native resources before the first menu is shown. */
     @Override
     public void create() {
-        settings = new GameSettings(Gdx.files.local("settings.json"));
-        progress = new CampaignProgress(Gdx.files.local("progress.json"));
+        settings = new GameSettings(files.profile("settings.json"));
+        progress = new CampaignProgress(files.profile("progress.json"));
+        achievements = new AchievementManager(progress);
         spriteBatch = shared.batch();
         skin = shared.createDefaultSkin();
         shared.loadSprites();
         audio = new AudioManager(shared, settings);
         ui = new UiCanvas(this);
         menu = new MenuScreen(this);
+        var run = progress.data.run;
+        if (run != null) {
+            var level = run.index >= 0 ? LevelCatalog.story(run.index)
+                    : new LevelCatalog.Level(new FileHandle(run.filename), -1);
+            session = new GameScreen(this, progress.map(), level);
+            session.restore(run);
+        }
         resize(Gdx.graphics.getWidth(), Gdx.graphics.getHeight());
         menu.open(MenuScreen.Page.HOME);
-        menu.notice((settings.notice() + " " + progress.warning()).trim());
+        menu.notice((settings.notice() + " " + progress.warning() + " " + achievements.warning).trim());
         display();
     }
 
@@ -80,6 +90,7 @@ public class PlatformerGame extends Game {
     @Override
     public void dispose() {
         Gdx.input.setInputProcessor(null);
+        if (session != null && session.world.running()) progress.checkpoint(session);
         if (session != null) session.dispose();
         if (menu != null) menu.dispose();
         shared.dispose();
@@ -100,8 +111,19 @@ public class PlatformerGame extends Game {
         return fileChooser;
     }
 
-    /** Resolves assets for platform launchers. */
-    public static FileHandle resolveAsset(String path) {
-        return GameAssets.resolveAsset(path);
+    /** Commits an empty profile before discarding the active session and its listeners. */
+    void clearSave() {
+        var empty = new CampaignProgress(files.profile("progress.json"));
+        empty.reset();
+        if (!empty.warning().isEmpty()) {
+            menu.notice(empty.warning());
+            return;
+        }
+        if (session != null) session.dispose();
+        session = null;
+        progress = empty;
+        achievements = new AchievementManager(progress);
+        menu.open(MenuScreen.Page.HOME);
+        menu.notice("Save cleared. Settings kept.");
     }
 }

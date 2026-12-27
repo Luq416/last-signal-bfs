@@ -7,7 +7,7 @@ final class Wire extends Trigger {
     private static final int SAFE_END = 2 * PlatformMotion.HZ;
     private static final int WARNING_END = SAFE_END + PlatformMotion.HZ;
     private static final int PERIOD = WARNING_END + PlatformMotion.HZ * 3 / 2;
-    private int tick;
+    int tick;
 
     /** Limits the damage area to the exposed cable above the floor. */
     Wire(LevelMap.Cell cell) {
@@ -37,6 +37,6 @@ final class Wire extends Trigger {
     /** Only the energized cable requests damage. */
     @Override
     void onPlayerContact(Contacts world) {
-        if (phase() == Phase.LIVE) world.hit();
+        if (phase() == Phase.LIVE) world.hit(DamageCause.WIRE);
     }
 }

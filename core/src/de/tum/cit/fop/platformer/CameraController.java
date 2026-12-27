@@ -26,8 +26,11 @@ final class CameraController {
     float track(Player player, double alpha, float shakeX, float shakeY) {
         double x = player.renderX(alpha) + player.width / 2;
         double y = player.renderY(alpha) + player.height / 2;
-        camera.position.set(follow(x, view.getWorldWidth() * camera.zoom, level.width(), shakeX),
-                follow(y, view.getWorldHeight() * camera.zoom, level.height(), shakeY), 0);
+        float span = view.getWorldHeight() * camera.zoom;
+        float center = follow(y, span, level.height(), shakeY);
+        // Keep the head below the two HUD rows even at maximum zoom.
+        center = Math.max(center, (float) y + 0.5f - span * 0.30f);
+        camera.position.set(follow(x, view.getWorldWidth() * camera.zoom, level.width(), shakeX), center, 0);
         return camera.position.x;
     }
 

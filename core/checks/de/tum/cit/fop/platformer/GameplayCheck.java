@@ -72,7 +72,10 @@ public final class GameplayCheck implements GameWorld.Controls {
                 throw new AssertionError(name + " unexpected finish state at frame " + frame);
             }
         }
-        List<GameEvent> expected = List.of(RESTARTED, JUMPED, KEY_COLLECTED, DOOR_OPENED, JUMPED, LEVEL_COMPLETED);
+        List<GameEvent> expected = dropFrame < 0
+                ? List.of(RESTARTED, JUMPED, LANDED, KEY_COLLECTED, DOOR_OPENED, JUMPED, LANDED, LEVEL_COMPLETED)
+                : List.of(RESTARTED, JUMPED, KEY_COLLECTED, DOOR_OPENED, LANDED, LANDED,
+                        JUMPED, LANDED, LEVEL_COMPLETED);
         if (!world.hasKey() || world.lives() != 3 || !received.equals(expected)) {
             throw new AssertionError(name + " failed: " + received);
         }
@@ -109,7 +112,7 @@ public final class GameplayCheck implements GameWorld.Controls {
             input.jump = frame == 8 || frame == 52;
             world.advance(1f / 60, input);
         }
-        List<GameEvent> expected = List.of(RESTARTED, JUMPED, KEY_COLLECTED, DOOR_OPENED,
+        List<GameEvent> expected = List.of(RESTARTED, JUMPED, KEY_COLLECTED, DOOR_OPENED, LANDED,
                 JUMPED, LIFE_LOST, RESPAWNED);
         if (!world.hasKey() || world.lives() != 2 || !received.equals(expected)) {
             throw new AssertionError("Unexpected patrol contact: " + received);
@@ -174,6 +177,7 @@ public final class GameplayCheck implements GameWorld.Controls {
         PlayerAnimationCheck.verify(rooftop);
         LevelToolCheck.verify(rooftop, actors, load("test-mechanics"));
         checkImport();
+        ReleaseCheck.verify();
         ExtensionCheck.verify();
         CampaignCheck.verify();
         RouteCheck.verifySeeds(1000);

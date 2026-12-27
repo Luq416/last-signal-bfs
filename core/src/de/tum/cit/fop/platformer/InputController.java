@@ -28,6 +28,7 @@ final class InputController extends InputAdapter implements GameWorld.Controls {
         if (action == null) return false;
         switch (action) {
             case PAUSE -> screen.pause();
+            case CONSOLE -> screen.console();
             case RETRY -> screen.restart();
             case ZOOM_IN -> screen.zoom(-1);
             case ZOOM_OUT -> screen.zoom(1);

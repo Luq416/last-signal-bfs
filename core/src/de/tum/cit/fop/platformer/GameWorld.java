@@ -53,8 +53,12 @@ final class GameWorld implements GameObject.Contacts {
     private final List<MovingPlatform> decks = new ArrayList<>();
     private Player player;
     private int lives;
+    boolean cheated;
+    boolean god;
     private LevelMap.Cell reachedExit;
-    private boolean damaged;
+    private DamageCause pendingHit;
+    private DamageCause lastLoss;
+    private int lossSteps;
     private double elapsed;
     private int ticks;
     private int keyHint;
@@ -86,6 +90,7 @@ final class GameWorld implements GameObject.Contacts {
 
     /** Restores the timer, inventory, actors and all original map objects. */
     void restart() {
+        god = false;
         elapsed = 0;
         ticks = 0;
         noticeSteps = 0;
@@ -96,7 +101,8 @@ final class GameWorld implements GameObject.Contacts {
         shield = false;
         lives = 3;
         reachedExit = null;
-        damaged = false;
+        pendingHit = lastLoss = null;
+        lossSteps = 0;
         level = new LevelMap(source);
         circuit = new PowerCircuit(level);
         rooms.clear();
@@ -197,6 +203,7 @@ final class GameWorld implements GameObject.Contacts {
         if (!running()) return;
         ticks++;
         if (noticeSteps > 0) noticeSteps--;
+        if (lossSteps > 0) lossSteps--;
         if (keyHint > 0) keyHint--;
         if (shieldGrace > 0) shieldGrace--;
         for (Wire wire : wires) wire.advance();
@@ -206,27 +213,31 @@ final class GameWorld implements GameObject.Contacts {
         if (speedSteps > 0) speedSteps--;
         if (player.body.touchedExtraSolid) keyHint = PlatformMotion.HZ;
         if (player.y() < -2) {
-            loseLife();
+            loseLife(DamageCause.FALL);
             return;
         }
         for (Trigger trigger : triggers) {
             trigger.checkContact(player, this);
-            if (finished() || damaged) break;
+            if (finished() || pendingHit != null) break;
         }
-        if (!finished() && !damaged) {
+        if (!finished() && pendingHit == null) {
             for (Enemy enemy : enemies) {
                 enemy.update(level, player);
                 enemy.checkContact(player, this);
-                if (damaged) break;
+                if (pendingHit != null) break;
             }
         }
         protection.advance();
-        if (damaged) loseLife();
+        if (pendingHit != null) loseLife(pendingHit);
     }
 
     /** Equips a new ability immediately and persists the profile before level completion. */
     @Override
     public void unlock(Reward reward) {
+        if (cheated) {
+            announce("Practice run   /   Permanent rewards disabled");
+            return;
+        }
         if (!rewards.add(reward)) return;
         player.equip(rewards);
         save.run();
@@ -296,21 +307,30 @@ final class GameWorld implements GameObject.Contacts {
 
     /** Absorbs one impact and gives time to leave the obstacle before the next hit. */
     @Override
-    public void hit() {
-        if (protection.active() || shieldGrace > 0) return;
+    public void hit(DamageCause cause) {
+        if (god || protection.active() || shieldGrace > 0) return;
         if (shield) {
             shield = false;
             shieldGrace = SHIELD_GRACE;
+            announce("Shield broken   /   " + cause.label);
             events.emit(GameEvent.SHIELD_BROKEN);
         } else {
-            damaged = true;
+            pendingHit = cause;
         }
     }
 
+    /** Returns the latest cause during recovery and indefinitely on the loss screen. */
+    DamageCause loss() {
+        return lossSteps > 0 ? lastLoss : null;
+    }
+
     /** Respawns actors while preserving inventory, terrain and machinery state. */
-    private void loseLife() {
-        damaged = false;
-        lives--;
+    private void loseLife(DamageCause cause) {
+        pendingHit = null;
+        lastLoss = cause;
+        lossSteps = 3 * PlatformMotion.HZ;
+        noticeSteps = 0;
+        if (!god) lives--;
         events.emit(GameEvent.LIFE_LOST);
         if (lives == 0) {
             events.emit(GameEvent.GAME_OVER);
@@ -346,7 +366,7 @@ final class GameWorld implements GameObject.Contacts {
         return enemies;
     }
 
-    /** Reports whether the courier is in the bright part of a respawn blink. */
+    /** Reports whether the technician is in the bright part of a respawn blink. */
     boolean playerVisible() {
         return finished() || protection.visible();
     }
@@ -414,5 +434,114 @@ final class GameWorld implements GameObject.Contacts {
     /** Returns the actual flag touched on a map with one or more exits. */
     LevelMap.Cell reachedExit() {
         return reachedExit;
+    }
+
+    /** Places the technician on an unobstructed cell, clearing old platform contacts. */
+    void teleport(int x, int y) {
+        if (x < 0 || y < 0 || x >= level.width() || y >= level.height() || level.isSolid(x, y)
+                || !exitOpen() && level.idAt(x, y) == LevelMap.EXIT) {
+            throw new IllegalArgumentException("Destination blocked or outside map.");
+        }
+        spawnPlayer();
+        player.body.x = player.previousX = x + (1 - player.width) / 2;
+        player.body.y = player.previousY = y;
+        player.body.grounded = level.isSolid(x, y - 1) || level.idAt(x, y - 1) == LevelMap.PLATFORM;
+    }
+
+    /** Applies a validated console life count. */
+    void setLives(int value) {
+        if (value < 1 || value > MAX_LIVES) throw new IllegalArgumentException("Lives must be 1 to 5.");
+        lives = value;
+    }
+
+    /** Copies gameplay state at a fixed-step boundary, including the fractional frame. */
+    RunSnapshot snapshot() {
+        RunSnapshot s = new RunSnapshot();
+        s.lives = lives;
+        s.score = score();
+        s.ticks = ticks;
+        s.elapsed = elapsed;
+        s.keys = keysCollected;
+        s.keyHint = keyHint;
+        s.fragments = fragments;
+        s.speed = speedSteps;
+        s.shield = shield;
+        s.grace = shieldGrace;
+        s.protection = protection.remaining;
+        s.connected = circuit.connected();
+        s.god = god;
+        s.cheated = cheated;
+        if (finished()) {
+            s.exitX = reachedExit.x();
+            s.exitY = reachedExit.y();
+        }
+        s.player = RunSnapshot.Body.capture(player);
+        s.enemies = enemies.stream().map(RunSnapshot.Body::capture).toArray(RunSnapshot.Body[]::new);
+        s.panels = panels.stream().mapToInt(panel -> panel.age).toArray();
+        s.wires = wires.stream().mapToInt(wire -> wire.tick).toArray();
+        s.taken = new boolean[triggers.size()];
+        for (int i = 0; i < triggers.size(); i++) {
+            Trigger t = triggers.get(i);
+            s.taken[i] = t instanceof Key k && k.collected || t instanceof Pickup p && p.collected
+                    || t instanceof RewardTile r && r.taken;
+        }
+        s.decks = new RunSnapshot.Deck[decks.size()];
+        for (int i = 0; i < decks.size(); i++) {
+            MovingPlatform d = decks.get(i);
+            var saved = new RunSnapshot.Deck();
+            saved.phase = d.phase;
+            saved.offset = d.offset;
+            saved.previous = d.previous;
+            s.decks[i] = saved;
+        }
+        return s;
+    }
+
+    /** Applies a checkpoint to a fresh world without firing pickups or completion events. */
+    void restore(RunSnapshot s) {
+        if (s.lives < 1 || s.lives > MAX_LIVES || s.ticks < 0 || s.god && !s.cheated
+                || s.score != ScoreCalculator.calculate(s.ticks / PlatformMotion.HZ, s.lives, s.fragments)
+                || s.decks.length != decks.size() || s.enemies.length != enemies.size()
+                || s.panels.length != panels.size() || s.wires.length != wires.size()
+                || s.taken.length != triggers.size() || s.player.animation == null
+                || s.player.animation.index < 0 || s.player.animation.index >= s.player.animation.pose.count) {
+            throw new IllegalArgumentException("Invalid checkpoint");
+        }
+        lives = s.lives;
+        ticks = s.ticks;
+        elapsed = s.elapsed;
+        keysCollected = s.keys;
+        keyHint = s.keyHint;
+        fragments = s.fragments;
+        speedSteps = s.speed;
+        shield = s.shield;
+        shieldGrace = s.grace;
+        protection.remaining = s.protection;
+        god = s.god;
+        cheated = s.cheated;
+        if (s.exitX >= 0) reachedExit = new LevelMap.Cell(s.exitX, s.exitY);
+        circuit.restore(s.connected);
+        for (SignalGate gate : gates) gate.update(level, fragments);
+        for (int i = 0; i < panels.size(); i++) {
+            FragileTile panel = panels.get(i);
+            panel.age = s.panels[i];
+            if (panel.age >= FragileTile.DELAY) level.removeObstacle(panel.spawn);
+        }
+        for (int i = 0; i < wires.size(); i++) wires.get(i).tick = s.wires[i];
+        for (int i = 0; i < triggers.size(); i++) {
+            Trigger t = triggers.get(i);
+            if (t instanceof Key k) k.collected = s.taken[i];
+            if (t instanceof Pickup p) p.collected = s.taken[i];
+            if (t instanceof RewardTile r) r.taken = s.taken[i] || rewards.contains(r.reward);
+        }
+        for (int i = 0; i < decks.size(); i++) {
+            MovingPlatform d = decks.get(i);
+            d.phase = s.decks[i].phase;
+            d.previous = s.decks[i].previous;
+            d.offset = s.decks[i].offset;
+        }
+        for (int i = 0; i < enemies.size(); i++) s.enemies[i].apply(enemies.get(i));
+        s.player.apply(player);
+        player.body.setExtraSolid(exitOpen() ? LevelMap.EMPTY : LevelMap.EXIT);
     }
 }

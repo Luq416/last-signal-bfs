@@ -2,11 +2,11 @@ package de.tum.cit.fop.platformer;
 
 /** Map ID 5 walks at half speed and turns at ledges, walls and borders. */
 final class PatrolEnemy extends Enemy {
-    private int direction = 1;
+    int direction = 1;
 
     /** Starts a blue patrol facing right. */
     PatrolEnemy(LevelMap level, LevelMap.Cell cell) {
-        super(level, cell, Sprite.ENEMY_IDLE, Sprite.ENEMY_STRIDE);
+        super(level, cell, Sprite.ENEMY_IDLE, Sprite.ENEMY_STRIDE, DamageCause.PATROL);
     }
 
     /** Stops on a single-tile perch instead of flipping direction every tick. */

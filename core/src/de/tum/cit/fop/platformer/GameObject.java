@@ -31,8 +31,8 @@ abstract class GameObject {
         /** Attempts to finish at the touched flag using the current key state. */
         void tryExit(LevelMap.Cell exit);
 
-        /** Applies damage unless the player is protected. */
-        void hit();
+        /** Reports the source of a potentially harmful contact. */
+        void hit(DamageCause cause);
     }
 
     final LevelMap.Cell spawn;

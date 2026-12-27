@@ -92,7 +92,9 @@ final class LevelMap {
                 int x = Integer.parseInt(parts[0].trim());
                 int y = Integer.parseInt(parts[1].trim());
                 int id = Integer.parseInt(properties.getProperty(coordinate).trim());
-                if (x < 0 || y < 0) throw new NumberFormatException();
+                if (x < 0 || y < 0 || x == Integer.MAX_VALUE || y == Integer.MAX_VALUE) {
+                    throw new NumberFormatException();
+                }
                 if (id < WALL || id > RESET) {
                     System.getLogger("Last Signal").log(System.Logger.Level.WARNING,
                             "Skipping unknown object " + id + " at " + coordinate);

@@ -2,7 +2,7 @@
 
 23:07，停电让城市广播塔陷入沉默。五处避难所等着疏散指引。你扮演广播维修员 Kit，要沿屋顶找回五把中继钥匙，让调度员 Jo 再次接通全城。
 
-[开场](docs/screens/intro.png) · [主线选关](docs/screens/small-levels.png) · [自定义关卡](docs/screens/custom.png) · [冲刺教学](docs/screens/dash-lesson.png) · [随机地图验证](docs/levels/verification.md) · [最低要求对照表](#最低要求对照表)
+[10 分钟演示、15 道答辩题与发布检查](docs/stage7.md) · [开场](docs/screens/intro.png) · [主线选关](docs/screens/small-levels.png) · [自定义关卡](docs/screens/custom.png) · [冲刺教学](docs/screens/dash-lesson.png) · [随机地图验证](docs/levels/verification.md) · [最低要求对照表](#最低要求对照表)
 
 ![停电后的第一处中继站](docs/screens/start-first-light.png)
 
@@ -14,18 +14,23 @@
 .\gradlew.bat :desktop:run
 ```
 
-Git Bash、Linux 或 macOS 可运行 `sh gradlew :desktop:run`。首次运行 Gradle 需要下载项目已声明的依赖。也可以生成带依赖和素材的桌面 JAR，在有 Java 17 的 Windows 电脑上运行。
+Git Bash、Linux 或 macOS 可运行 `sh gradlew :desktop:run`。首次运行 Gradle 需要下载项目已声明的依赖。要把游戏交给其他人，在项目根目录执行 `sh gradlew :desktop:dist`，Windows PowerShell 可用 `.\gradlew.bat :desktop:dist`。只需复制 `desktop/build/libs/last-signal.jar`。玩家安装 Java 17，在 JAR 所在目录打开终端，先用 `java -version` 确认运行环境。
 
-```powershell
-.\gradlew.bat :desktop:dist
-java -jar desktop/build/libs/last-signal.jar
-```
+| 平台 | 启动命令 | 默认数据目录 |
+| --- | --- | --- |
+| Windows PowerShell | `java -jar .\last-signal.jar` | `%USERPROFILE%\.last-signal` |
+| Linux | `java -jar last-signal.jar` | `~/.last-signal` |
+| macOS | `java -XstartOnFirstThread -jar last-signal.jar` | `~/.last-signal` |
+
+macOS 需要让窗口系统运行在第一个线程，Gradle 的 JavaExec 任务已经加了这个参数。桌面版需要图形环境。此版本在 Windows 通过了独立启动，Linux 和 macOS 命令尚未在真机验证。
+
+**文件位置**　`PlayerFiles` 以 Java 的 `user.home` 为准，在其下的 `.last-signal` 保存进度、按键选项和游戏生成的地图。此目录需要可写，设置与存档需要同目录原子替换。首次启动时，目标文件缺失才从当前工作目录分别复制旧的 `settings.json`、`progress.json`，保留原件。旧玩家可从原工作目录运行新版一次。之后更换启动目录不会切换账号。需要演示新档时，可在干净的 JAR 目录运行 `java "-Duser.home=./demo-account" -jar last-signal.jar`，macOS 还需加上述首线程参数。
 
 ### 操作
 
 | 动作 | 默认输入 | 预期现象 |
 | --- | --- | --- |
-| 菜单 | 鼠标左键，或方向键、Enter / 空格、Esc | 选中项变青，跳过锁定项，Esc 返回上层 |
+| 菜单 | 鼠标左键，或方向键、Enter / 空格、Esc | 选中项高亮并带双竖线，确认时有按键声，跳过锁定项，Esc 返回上层 |
 | 移动 | A / D 或 ← / → | 松开停止水平移动，走出平台边缘会下落 |
 | 跳跃 | 空格、W 或 ↑ | 从地面起跳，能从下方穿过木板 |
 | 下穿 | S 或 ↓ | 站在单向木板上按一次下落，实心屋面不可穿过 |
@@ -34,9 +39,22 @@ java -jar desktop/build/libs/last-signal.jar
 | 操作开关 | E | 站在编号柜或红色复位台前按一次。路过时不会误触 |
 | 缩放 | 鼠标滚轮或 = / - | 放大或缩小场景，HUD 保留在屏幕上 |
 | 重玩 | R | 重置当前关的生命、拾取物、计时和敌人 |
+| 控制台 | F1，可在 Settings 改键 | 开启后暂停，输入 help 后回车，Esc 返回 |
 | 暂停 | Esc 或窗口失焦 | 冻结整局。Continue 继续，Restart 重开，Main menu 回主菜单 |
 
-**Settings** 选择键位再按新键，冲突时提示原占用动作并保留旧绑定。Esc 始终能暂停或取消改键。音乐和音效每次调节 5%，支持全屏和 Restore defaults。设置通过 libGDX Json 保存在工作目录的 `settings.json`。启动时检查类型、音量和按键冲突。损坏时显示警告，使用默认值。
+**Settings** 选择键位再按新键，冲突时提示原占用动作并保留旧绑定。Esc 始终能暂停或取消改键。音乐和音效每次调节 5%，支持全屏和 Restore defaults。设置通过 libGDX Json 保存在用户数据目录的 `settings.json`。启动时检查类型、音量和按键冲突。损坏时显示警告，使用默认值。
+
+### 初次游玩与无障碍
+
+先按 **New game → Begin**。开场会列出当前移动、跳跃和暂停按键。示例截图将跳跃改成了 J，默认仍可用空格。下方操作栏随改键更新。上方的锁、钥匙或旗帜图标配 `Locked`、`Key held` 或 `Open`，右侧箭头从 KEY 转向 EXIT。配电关先显示开关进度。丢命后上方保留 3 秒[原因与对策](docs/screens/life-lost.png)，最后一条命用尽时[结算页](docs/screens/game-over.png)保留最后一次死因。
+
+| [Settings 选项](docs/screens/accessibility.png) | 默认值 | 改动 |
+| --- | --- | --- |
+| Screen shake | ON | 关闭后，受伤时的镜头偏移为零。 |
+| Reduce flashes | OFF | 开启后重生角色保持可见，关闭冲刺残影和伤害火花，减少粒子，冻结菜单背景时间，跳过过关短转场。 |
+| Large HUD | OFF | 放大[状态、提示和操作栏文字](docs/screens/large-hud.png)。长按键名会在各自栏内适当缩小。 |
+
+[落地尘土](docs/screens/landing.png)和[拾取光点](docs/screens/pickup.png)先画，危险物后画。触旗立即结算，随后显示约 0.65 秒的[中继接通动画](docs/screens/relay-link.png)。可单击、按 Enter 或空格跳过，再确认下一步。
 
 ## 五关主线与故事
 
@@ -46,7 +64,7 @@ java -jar desktop/build/libs/last-signal.jar
 | --- | --- | --- |
 | 01 [First light](assets/worlds/first-light.properties) | 平地练移动，低台阶下有连续屋面 | 跳到木板上拿钥匙，按下穿键回到屋顶，爬上出口的两级台阶 |
 | 02 [Switchyard](assets/worlds/switchyard.properties) | 留在第一座木桥上，观察桥下地刺和蓝色巡逻机器人 | 捡爱心，跨单刺和巡逻槽，取高处钥匙后跨双刺 |
-| 03 [Substation](assets/worlds/substation.properties) | 在桥上看红色哨兵警戒和电线变色，离桥后先取绝缘护盾 | 等绿灯或跳过电线，踩到哨兵上方的木板，取钥匙后越过双线和缺口 |
+| 03 [Substation](assets/worlds/substation.properties) | 在桥上看哨兵警戒标志和电线形状，离桥后先取绝缘护盾 | 等平线或跳过电线，踩到哨兵上方的木板，取钥匙后越过双线和缺口 |
 | 04 [Skybridge](assets/worlds/skybridge.properties) | 在入口平地练冲刺，站在桥上看橙色守卫每两秒起跳 | 等冲刺冷却完毕，在三枚碎片前的屋檐按住右移并同时按空格和 Shift，越过五格缺口，再看准守卫落地起跳 |
 | 05 [Beacon hill](assets/worlds/beacon.properties) | 出门先看第一对地刺和巡逻槽，按前四关所学分段通过 | 越过追击区、双线和跳跃守卫，冲过断桥，取最后一把钥匙，登上塔顶 |
 
@@ -61,15 +79,55 @@ java -jar desktop/build/libs/last-signal.jar
 
 **[结局](docs/screens/victory.png)**　Jo 终于能广播“东侧楼梯畅通，跟着灯光走！”Kit 听见整座城市的回应。塔身和居民楼的窗户重新亮起，塔顶向外发出信号波。回到[主菜单](docs/screens/restored.png)也能看到这座亮塔。
 
-已完成的关数、永久能力和收藏品一起保存在工作目录的 `progress.json`。只允许顺序解锁。重玩、失败、新游戏和恢复默认键位都不会倒退。损坏的进度文件会触发提示并回到第一关可玩。**Continue** 保留本次运行中尚未结束的一局，开始别的地图会替换它。关闭程序后不会恢复关内位置。
+## 阶段 6 试玩与答辩
+
+[主菜单](docs/screens/small-home.png) · [商店](docs/screens/shop.png) · [成就](docs/screens/achievements.png) · [控制台](docs/screens/console.png) · [排行榜](docs/screens/leaderboard.png) · [清除确认](docs/screens/clear-save.png)
+
+同一用户数据目录共用一个 `progress.json`。暂停时就写入当前局，正常关闭程序时再次保存运行中的一局。通关立即写入结算，**Continue** 回到结算页，可选择下一关或重玩，不会重复入账。失败清除当前局，已解锁内容保留。新开一关后的下一次自动保存会替换旧局。
+
+| 扩展 | 对应类 | 演示和预期现象 |
+| --- | --- | --- |
+| 半实心平台 | Platform、PlatformMotion | First light 从木板下跳起，落到板上，按 S 穿下去。 |
+| 移动平台 | MovingPlatform、PlatformMotion | lift-yard 跳上蓝色台，松开方向键跟台移动，再搭升降台。 |
+| 可破坏地形 | FragileTile、LevelMap | fault-line 等黄板塌落，重开后靠近粉墙按 F。 |
+| 谜题 | PowerCircuit、PowerSwitch | power-room 按 E 依次接通 2、1、3。试一次错误次序观察复位。 |
+| 存档与重置 | CampaignProgress、RunSnapshot、SettingsPanel | 在升降台上 Esc → Main menu → Exit，重启点 Continue。核对脚底位置和计时。Settings → Clear save 默认选 Cancel，确认 Yes 会删除进度、当前局、购物、成就和榜单，保留键位、音量和地图文件。 |
+| 成就 | AchievementManager、GameEvents | 新档首次跳跃看 Liftoff 提示，主菜单 Achievements 检查进度。找到徽章和录音带各解锁一项。 |
+| 隐藏区域 | HiddenRoom、SignalGate、RewardTile | archives 第一块木板下穿后向左破墙，第二块木板下穿后用 3 枚碎片开门。 |
+| 控制台 | DeveloperConsole、InputController | F1 输入 help，观察暂停。试 set lives 9 看错误，再试 god、give key。Esc 返回。 |
+| 排行榜 | Leaderboard、MenuScreen | 正常通关后在主菜单 Leaderboard 翻页。各关保留 10 条，分高优先，同分按物理步数少的优先，显示秒数。作弊通关后回来，记录不增加。 |
+| 角色成长 | Reward、Player、Outfit、CampaignProgress | workshop 拿宝箱，试二段跳、长冲刺，重启仍可用。正常通关将当关碎片存入钱包，Shop 以 2 或 3 枚购买永久蓝色或红色维修服，已购可免费切换，不影响关内碎片门或分数。 |
+
+**存档原理**　`GameWorld` 按固定地图顺序生成对象，`RunSnapshot` 记录位置、速度、脚下平台编号、冲刺和跳跃计时、生命、道具、钥匙、收集标记、敌人、机关、分数和未满一步的时间。加载先用存档内的地图文本建新世界，再恢复状态，不重放拾取事件。导入图无需保留原路径。镜头缩放、粒子、残影、短提示和音频播放位置不保存。
+
+`CampaignProgress` 用 libGDX Json 将版本 1 的世界、成长、钱包、成就和各关榜单写进同目录临时文件，原子替换旧档。旧整数和旧版 completed/rewards 可读。结构错误、校验失败或版本不支持会显示警告，以空进度启动。损坏或不支持的进度及设置首次被替换前，会在旁边留下带唯一后缀的 `.bak` 副本。备份失败时保留原文件并提示写入失败。副本需要手动检查，游戏不会自动恢复它。CRC32 用来检测意外损坏。此本机排行榜不防人为修改文件。自定义关用文件名和地图内容摘要区分。
+
+**成就与控制台**　[成就定义](assets/achievements.json) 的 event 对应 GameEvent，reward 可指定永久收获。事件触发后按 id 去重，依次弹出提示。控制台用两个 HashMap 分发命令和可写变量，回车执行，退格编辑。
+
+```text
+help
+give key
+give heart
+give shield
+give speed
+give fragment
+set lives 5
+teleport 4 3
+god
+level 2
+```
+
+teleport 使用左下角为原点的空格坐标。god 切换无敌，坠落回出生点。level 可练习第 1 至 5 关。help 和错误输入不影响成绩。成功修改世界后本局为练习局，关掉无敌、按 R 或读档仍不能上榜，后续不再发放永久奖励、成就、碎片余额或主线解锁。通过菜单正常选关开始新局可恢复排名资格。
+
+**复验**　运行 `./gradlew.bat :desktop:resumeCheck`，先跑桌面流程，再用第二个 JVM 打开隔离存档。截图和测试档位于 `build/flow-check/run/`。不要把个人存档放在这个测试目录。
 
 ## 自定义关卡
 
 打开 **Select level → Custom levels**。列表每次进入时刷新，每页五张，可用滚轮或 Previous / More 翻页。
 
-- 直接选择 [rooftop](assets/worlds/rooftop.properties)、`assets/worlds/` 或工作目录 `worlds/` 下的其他地图，以及 `generated-worlds/` 里已有的地图。JAR 内置地图通过打包时生成的 `worlds/index.txt` 发现。正式关文件名保留给主线。旧测试地图已移到 `core/checks/worlds/`，不打入游戏包。
+- 直接选择 [rooftop](assets/worlds/rooftop.properties)、`assets/worlds/` 或工作目录 `worlds/` 下的其他地图，以及用户数据目录或旧工作目录 `generated-worlds/` 里已有的地图。JAR 内置地图通过打包时生成的 `worlds/index.txt` 发现。正式关文件名保留给主线。旧测试地图已移到 `core/checks/worlds/`，不打入游戏包。
 - **Open .properties** 导入其他路径的课程地图。导入失败显示错误并保留原来暂停的关卡。外部地图和生成地图均为单关，通关不会改变主线解锁进度。
-- **New EASY / NORMAL / HARD** 生成、验证、保存再读回一张地图。文件名为 `bfs-难度-无符号种子.properties`。同一版本用相同种子和难度可以复现。
+- **New EASY / NORMAL / HARD** 生成、验证、保存到用户数据目录的 `generated-worlds/` 再读回一张地图。文件名为 `bfs-难度-无符号种子.properties`。同一版本用相同种子和难度可以复现。
 
 ## 阶段 5 试玩指南
 
@@ -92,7 +150,7 @@ java -jar desktop/build/libs/last-signal.jar
 
 **主线支路**　First light 出生点左边有二段跳宝箱。第一枚碎片下方是徽章通道，第三枚下方是录音带通道。第二枚在第一段凸起屋面上空。Switchyard 出生点左边有长冲刺宝箱，桥上方可搭横移台和升降台去拿黄色塌落板上的额外碎片。下层保留原通关路线。
 
-**永久进度**　宝箱和两件藏品接触即保存，主线、独立关与导入图共用同一份收藏。重复拾取不叠加，死亡、R、New game 和恢复设置都会保留。独立关不能解锁主线关数。旧版整数进度会在下次保存时升级为带 `completed` 和 `rewards` 的对象。旧版九行动作设置会补齐新键，若 F 或 E 已绑定则保留原动作并为新动作分配空闲字母，以 Settings 显示为准。
+**永久进度**　宝箱和两件藏品接触即保存，主线、独立关与导入图共用同一份收藏。重复拾取不叠加，死亡、R、New game 和恢复设置都会保留。独立关不能解锁主线关数。旧整数进度和仅含 `completed`、`rewards` 的旧档在下次保存时升级为版本 1。旧版九行动作设置会补齐新键，若 F 或 E 已绑定则保留原动作并为新动作分配空闲字母，以 Settings 显示为准。
 
 ## 规则和地图编号
 
@@ -110,7 +168,7 @@ java -jar desktop/build/libs/last-signal.jar
 | 7 | 单向平台 | 向上穿过，下降时可站立，按下穿键离开。 |
 | 8 | 攻击敌人 | 红色尖盔，平时静止。玩家进入 5 格半径内时头顶出现感叹号，向玩家移动。遇墙、边界、地刺、电线或缺口停下，玩家离开范围后解除警戒。 |
 | 9 | 跳跃敌人 | 橙色翅膀，每 2 秒在原列起跳一次，开阔处约跳 2 格，遇天花板会提前下落。 |
-| 10 | 漏电电线 | 绿灯安全 2 秒，黄灯火花预警 1 秒，红灯电弧通电 1.5 秒，循环往复。底部短条表示当前阶段剩余时间，只有红灯阶段会伤人。 |
+| 10 | 漏电电线 | [平线](docs/screens/wire-safe.png)安全 2 秒，[感叹号](docs/screens/wire-warning.png)预警 1 秒，[锯齿](docs/screens/wire-live.png)通电 1.5 秒，循环往复。底部短条表示当前阶段剩余时间，只有锯齿阶段会伤人。 |
 | 11 | 爱心 | 初始 3 条命，每颗加 1，上限 5。满命时爱心留在原处。 |
 | 12 | 加速 | 箭头使跑速提高到 1.5 倍，持续 5 秒，再拾取刷新时长。 |
 | 13 | 护盾 | 蓝色盾牌抵挡一次地刺、电线或敌人伤害，破盾后有 0.5 秒离开危险区。最多持有一个，掉落直接扣命并保留护盾。 |
@@ -126,7 +184,7 @@ java -jar desktop/build/libs/last-signal.jar
 
 基础冲刺持续 0.15 秒（约 2.36 格），长冲刺持续 0.225 秒（约 3.54 格），未按方向键时沿角色朝向。速度为基础跑速的 3 倍，按下起算冷却 1 秒。冲刺不叠加加速，撞到墙、边界或锁块立即停止，途中仍会受伤。音效复用提高音调的 `powerup.ogg`。
 
-受伤或跌出地图扣 1 条命。还有生命时回到入口，敌人按原类型复位。角色变红约 1 秒，伴有粒子、轻微震屏及 1.5 秒重生保护。钥匙、碎片、剩余加速时间和关卡计时保留，已收集物品不会重复出现。死亡保留本局机关状态。按 R 重开会恢复地形、平台起点和机关，清空临时物品与计时，永久收获保留。
+受伤或跌出地图扣 1 条命。还有生命时回到入口，敌人按原类型复位。默认有受伤变色、粒子、轻微震屏及 1.5 秒重生保护。钥匙、碎片、剩余加速时间和关卡计时保留，已收集物品不会重复出现。死亡保留本局机关状态。按 R 重开会恢复地形、平台起点和机关，清空临时物品与计时，永久收获保留。
 
 [ScoreCalculator.java](core/src/de/tum/cit/fop/platformer/ScoreCalculator.java) 集中计算分数。每局从第一个物理步开始计时，取已过的整秒，通关或耗尽生命时冻结。总分为 `max(0, 3000 − 10 × 秒数) + 500 × 剩余生命 + 200 × 碎片数`。例如 7 秒通关，剩 4 条命、拿到 3 枚碎片，得分为 2930 + 2000 + 600 = 5530。
 
@@ -236,7 +294,8 @@ classDiagram
         <<interface>>
         +collectKey()
         +unlock(Reward reward)
-        +hit()
+        +collect(Kind kind)
+        +hit(DamageCause cause)
         +tryExit(Cell exit)
     }
     class Painter {
@@ -268,14 +327,32 @@ classDiagram
     GameScreen *-- GameWorld
     GameScreen *-- WorldRenderer
     GameScreen *-- InputController
+    GameScreen *-- Hud
+    GameScreen *-- DeveloperConsole
+    GameWorld --> DamageCause
+    GameWorld ..> RunSnapshot
+    WorldRenderer *-- PlayerEffects
+    WorldRenderer *-- CameraController
+    PlayerEffects --> GameSettings
+    Hud --> GameSettings
+    MenuScreen *-- SettingsPanel
+    PlatformerGame *-- GameAssets
+    PlatformerGame *-- AudioManager
+    PlatformerGame *-- AchievementManager
+    PlatformerGame *-- GameSettings
+    PlatformerGame *-- PlayerFiles
+    CampaignProgress ..> RunSnapshot
+    CampaignProgress ..> Leaderboard
+    CampaignProgress ..> PlayerFiles
+    GameSettings ..> PlayerFiles
 ```
 
 ### 从按键到画面
 
-1. `PlatformerGame` 共享 `GameAssets`、`AudioManager` 和一个菜单，最多保留一局。`Campaign` 定义站点顺序、通话和提示。`CampaignProgress` 保存已接通的站点数和永久收获。`LevelCatalog` 在载入前再检查锁关，单关的索引为 -1。
+1. `PlatformerGame` 共享 `GameAssets`、`AudioManager` 和一个菜单，最多保留一局。`Campaign` 定义站点顺序、通话和提示。`CampaignProgress` 保存单局快照、解锁、钱包、成就、外观和每关前十。`LevelCatalog` 在载入前再检查锁关，单关的索引为 -1。
 2. `GameScreen` 采样按键，`GameWorld.advance` 累加渲染帧的 delta，每 1/120 秒执行一次物理更新。方向键可持续生效，跳跃、下穿、冲刺、破墙和开关操作每次按下只消费一次。单帧最多累计 0.1 秒，持续低于 10 FPS 时游戏可能变慢。
 3. `PlatformMotion` 同时供玩家和试跳使用。锁门只给玩家及对应的试跳副本增加碰撞。取得钥匙触发 KEY_COLLECTED，全部出口条件满足时触发 DOOR_OPENED。`GameEvents` 通知音频和重生保护监听器。暂停时仅重绘冻结画面，恢复第一帧不补算菜单时间。
-4. `CameraController` 跟随插值后的角色。`Skyline` 把[现有背景图集](assets/platformer/tilemap-backgrounds_packed.png)中第 1 行前四格转为夜色云层。镜头每横移一格，云层移动 2 个界面单位，三层楼群分别移动 4、9、16 个单位。橙色平台、红色危险线和带深色衬底的收集品绘制在前景。
+4. `CameraController` 跟随插值后的角色。`Skyline` 把[现有背景图集](assets/platformer/tilemap-backgrounds_packed.png)中第 1 行前四格转为夜色云层。镜头每横移一格，云层移动 2 个界面单位，三层楼群分别移动 4、9、16 个单位。橙色平台、分阶段显示的电线和带深色衬底的收集品绘制在前景。
 5. `PlayerAnimator` 按物理步从 [16 帧图集](assets/platformer/technician/technician.png)选动作。`WorldRenderer` 对齐脚底，向左时镜像，`PlayerEffects` 画残影、护盾和伤害效果。触碰开放出口时立即结算，维修员在实际触碰的旗杆处落地并拿出扳手。[动作预览](docs/technician.gif)和[早期测试图回放](docs/technician-level.gif)展示图集动作。
 
 ### 扩展机制如何配合
@@ -290,7 +367,8 @@ classDiagram
 ```powershell
 .\gradlew.bat build
 .\gradlew.bat :core:gameplayCheck
-.\gradlew.bat :desktop:flowCheck
+.\gradlew.bat :desktop:resumeCheck
+.\gradlew.bat :desktop:packagedCheck
 ```
 
 `build` 包含 `:core:gameplayCheck`，可在无图形、无声卡环境运行。Gradle 默认 test 显示 NO-SOURCE 时请查看 gameplayCheck 输出。桌面检查需单独运行，用 `build/flow-check/run/` 的测试存档、静音后端和真实帧缓冲，期间会短暂切换全屏。
@@ -299,7 +377,9 @@ classDiagram
 - [ExtensionCheck](core/checks/de/tum/cit/fop/platformer/ExtensionCheck.java) 复核五张独立关、第二关高处路线、第一关隐藏区域、五档帧率乘坐、碰墙、低顶、二段跳次数、存档外的重生行为及复位。桌面 FlowCheck 另测旧存档迁移、F / E 实际输入和四项永久收获读回。
 - [CampaignCheck](core/checks/de/tum/cit/fop/platformer/CampaignCheck.java) 通过方向、跳跃和冲刺输入依次跑通五张正式地图，检查开门事件顺序和不掉命。第 4、5 关使用了冲刺，回放允许消耗护盾。第 1–3 关也通过了基础移动的静态搜索。
 - [RouteCheck](core/checks/de/tum/cit/fop/platformer/RouteCheck.java) 对每档种子 0–999 各生成两遍，比较地图、重试次数和路线，再读回并用真实玩家验证。[详细结果](docs/levels/verification.md)单列延迟出发实验。
-- [FlowCheck](desktop/checks/de/tum/cit/fop/platformer/FlowCheck.java) 从损坏设置恢复并改键，逐关检查解锁与重读、单关隔离、暂停和失败重玩。核对 50 轮切换后的受管纹理数量、三条音乐流互斥和释放、九种音效的播放调用。检查使用模拟选中文件的回调，没有点击系统文件对话框。
+- [ReleaseCheck](core/checks/de/tum/cit/fop/platformer/ReleaseCheck.java) 逐步测量五档帧率的普通跳、冲刺跳，检查六类伤害、下层脱困、漏拿钥匙回跳和两处断桥的可用起跳时间。
+- [PackagedCheck](desktop/checks/de/tum/cit/fop/platformer/PackagedCheck.java) 从临时目录中的发行 JAR 读取关卡清单，打开六张独立图、跑通五关，检查用户目录的存档与设置，再生成一张 Easy 图并重新枚举。运行时只额外加载验证类。
+- [FlowCheck](desktop/checks/de/tum/cit/fop/platformer/FlowCheck.java) 通过 `:desktop:resumeCheck` 运行，从损坏设置恢复并改键，检查坏档备份、错误地图、无障碍选项和模拟一小时暂停，逐关检查解锁与重读、单关隔离、暂停和失败重玩。核对 50 轮切换后的受管纹理数量、三条音乐流互斥和释放、九种音效的播放调用。检查使用模拟选中文件的回调，没有点击系统文件对话框。
 
 手动演示建议从第一关开始，漏拿钥匙时先碰锁，再回头补拿。第二关故意碰刺直至失败并重玩。第三关开盾后切到别的窗口，回来检查时间和敌人是否冻结，再继续游戏。第四关在断桥练冲刺跳，第五关完成后回主菜单看常亮的塔。最后试开一张自己的地图，试听主菜单、游玩和暂停的音乐交替，以及跳跃、破盾、开锁和结算音效。
 
@@ -315,11 +395,11 @@ classDiagram
 | 重力 | PlatformMotion、Actor | 原地跳看上升、下降和落地，在缺口观察坠落 | 通过，固定步及五档帧率回放 |
 | 左右移动、跳跃和下落 | InputController、Player、PlatformMotion | 01 左右转身，跳上钥匙木板，按 S 下穿 | 通过，含下穿和转身 |
 | 生命 | GameWorld、RespawnProtection | 02 捡心、受伤、重生，耗尽后重玩 | 通过，三命开局、五命上限和 Game over |
-| 钥匙和锁住的出口 | Key、Exit、GameWorld、KeyPrompt | 绕过钥匙碰锁，检查提示，再取钥匙回到旗杆 | 通过，锁块阻挡、开门事件顺序和五关结算 |
+| 钥匙和锁住的出口 | Key、Exit、GameWorld、Hud | 绕过钥匙碰锁，检查提示，再取钥匙回到旗杆 | 通过，锁块阻挡、开门事件顺序和五关结算 |
 | 道具 | Pickup、GameWorld、ScoreCalculator | 01 拿碎片和箭头，02 加命，03 破盾 | 通过，四种效果、倒计时和单次收集 |
 | 敌人状态 | Enemy、PatrolEnemy、AttackEnemy、JumpEnemy | 看巡逻掉头、红盔由待机转追击再受阻、橙色守卫周期起跳 | 通过，位置、状态和周期断言 |
 | 受伤特效 | PlayerEffects、RespawnProtection、PlayerAnimator | 02 受伤后看后仰、红闪、粒子、震屏和短暂无敌 | 通过代码、重生闪烁和保护时长检查，动态观感待试玩 |
-| HUD | Hud、KeyPrompt、GameSettings | 比较拿钥匙前后的目标箭头，冲刺后看冷却和盾标 | 通过，[冲刺教学](docs/screens/dash-lesson.png)与[目标切换](docs/screens/wide-exit.png) |
+| HUD | Hud、UiCanvas、GameSettings | 比较拿钥匙前后的目标箭头，冲刺后看冷却和盾标 | 通过，[冲刺教学](docs/screens/dash-lesson.png)与[目标切换](docs/screens/wide-exit.png) |
 | 菜单和暂停 | MenuScreen、GameScreen、DesktopLauncher | Esc → Settings → Main menu → Continue，核对位置、计时和电线 | 通过，另测失焦回调。实际 Alt+Tab 待手测 |
 | 胜利和失败 | GameWorld、GameScreen、MenuScreen、CampaignProgress | 02 耗尽生命并重玩，05 通关后回主菜单 | 通过，[失败](docs/screens/game-over.png)、结局与进度重读 |
 | 窗口与缩放 | CameraController、UiCanvas、PlatformerGame | 用滚轮缩放，在 Settings 切全屏再恢复 | 通过，[640×360](docs/screens/small-game.png)、[1680×540](docs/screens/wide-zoom.png)、[2560×1600](docs/screens/fullscreen-game.png) |

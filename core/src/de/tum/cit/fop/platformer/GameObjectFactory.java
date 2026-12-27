@@ -5,7 +5,7 @@ final class GameObjectFactory {
     /** Prevents instances of this stateless factory. */
     private GameObjectFactory() { }
 
-    /** Creates the courier at the first entrance in map order. */
+    /** Creates the technician at the first entrance in map order. */
     static Player player(LevelMap level) {
         return new Player(level, level.first(LevelMap.ENTRY));
     }

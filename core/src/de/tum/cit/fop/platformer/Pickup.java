@@ -15,7 +15,7 @@ final class Pickup extends Trigger {
     }
 
     private final Kind kind;
-    private boolean collected;
+    boolean collected;
 
     /** Places the item in one map cell. */
     Pickup(LevelMap.Cell cell, Kind kind) {

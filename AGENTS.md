@@ -56,13 +56,24 @@ Last Signal 是基于 Java 17 和 libGDX 的 2D 平台游戏。停电后，维�
 
 ## 当前进度
 
+2026-12-27，桌面个人版 main，阶段 7 的实现、文档和 Windows 回归已完成。本轮在 71cddbb 及阶段 6 未提交工作上继续，未提交 Git。没有更改地图布局、编号、物理参数或依赖。接下来按 [演示和首次试玩表](docs/stage7.md) 做真人盲测与跨平台复测，后续阶段等待安排。以下旧条目保留作历史记录。
+
+- **分发与存盘**　`desktop/build/libs/last-signal.jar` 仅需 Java 17 和图形桌面。设置、进度及游戏生成的地图已移到 Java 用户主目录下的 `.last-signal`。首次缺少目标文件时从旧工作目录复制同名 JSON，保留原件。读取失败的文件在首次替换前保留独立 .bak。选择器继续识别旧地图目录。JAR 内置关卡通过 worlds/index.txt 发现。
+- **体验**　开场教目标和实际按键，HUD 说明当前位置、目标、伤害原因与重试方法。电线用平线、感叹号、锯齿配计时条。设置可关闭震屏、减少闪烁或放大 HUD。尘土、拾取和冲刺效果排在危险物后方。触旗立即结算，接通动画可跳过。
+- **遗留项**　Linux 和 macOS 的独立启动、真实试听、手动切焦点、系统选图框和首次玩家的难度反馈待验。自动暂停测试模拟一小时。导入图可能无解，已测的下层与回跳点不能覆盖任意位置。困难档相同路线晚一秒有 323/1,000 次破盾或掉命。文件系统需支持原子替换，未做硬断电实测。
+
+2026-12-26，桌面个人版 main 阶段 6 基于 71cddbb，开始时工作区干净。已完成存档、商店、成就、控制台、排行榜及十项扩展回归。本地未提交。下一步按 README 阶段 6 试玩与答辩表真人复测，后续阶段等待安排。
+
+- **阶段 6**　同一工作目录内的 progress.json 版本 1 保存一个活动关卡或结算、原地图、永久内容、钱包、成就和每关前十。暂停、通关和运行中正常关闭会存盘，失败清当前局。兼容两种旧档。Settings → Clear save 需确认，保留设置。普通通关入账碎片，Shop 提供两款永久配色。Achievements 有十项，Leaderboard 按分数降序、同分计时升序。F1 可改键，作弊局重玩、读档保持练习状态。菜单重新选关可正常排名。
+- **限制**　只恢复玩法状态，不保存缩放、音频进度和瞬时特效。坏档提示后以新档开始，后续保存可能覆盖坏档。CRC32 检测意外损坏，不能防本机人为改档。文件系统需支持同目录原子替换。未做强制断电或磁盘故障实测。
+
 2026-12-23，阶段 5 后续微调基于 070e79b，第二关两台移动平台降低一格，升降台箭头分开显示，修复从屋顶走上升降台时穿过台面的问题。等待真人复测。
 
 个人独立版对应桌面的 `last-signal-bfs`，IDEA 显示名配置为 `personal`，远程仓库为 `Luq416/last-signal-bfs`。
 
 2026-12-23，桌面个人版 main 已完成阶段 5 实现与本机回归，起点 ac39cb3，开始时工作区干净。阶段 5 按用户要求提交至个人仓库 main。Windows 独立包由 :desktop:dist 生成到 desktop/build/libs/last-signal.jar。下一步按 README 的阶段 5 试玩指南检查手感、难度和试听，后续阶段等待用户安排。
 
-- **主线与存档**　First light → Switchyard → Substation → Skybridge → Beacon hill。Kit 和 Jo 从停电求救到恢复疏散广播，五处中继各需一把钥匙，左右都有码 1 的专属实体边界。前三关支持基础跳跃，后两关设计了五格断桥，按提示用冲刺跳。最后点亮塔身和城市，主菜单保持亮塔。New game 从开场开始，已通关数量、两项能力和两件藏品保存在 progress.json，兼容旧整数文件，恢复设置不清进度。Continue 仍只保留本次运行中的一局。
+- **主线与存档**　First light → Switchyard → Substation → Skybridge → Beacon hill。Kit 和 Jo 从停电求救到恢复疏散广播，五处中继各需一把钥匙，左右都有码 1 的专属实体边界。前三关支持基础跳跃，后两关设计了五格断桥，按提示用冲刺跳。最后点亮塔身和城市，主菜单保持亮塔。New game 从开场开始，已通关数量、两项能力和两件藏品保存在 progress.json，兼容旧整数文件，恢复设置不清进度。Continue 从阶段 6 起可跨进程恢复单局。
 - **自定义与课程地图**　Select level → Custom levels 列出其他 worlds 地图、rooftop 和 generated-worlds，支持单关导入与三档生成。test-actors 与 test-mechanics 原样移至 core/checks/worlds，不打入 JAR。原编号 0–14 兼容，15–27 为新机关和收藏。下一新编号为 28。五张新单关排在生成文件之前。仍可用 :core:levelTool 转换文字图、检查地形和导出种子，generate 可在末尾加 easy、normal 或 hard，默认为 normal。
 - **画面和音频**　角色沿用 16 帧维修员，0 号墙按四邻选图。GameAssets 加载原背景表的云层，Skyline 以不同速度绘制楼群和广播塔。主菜单、游玩、暂停分别使用 menu.mp3、background.mp3、standby.wav。第三首为本地合成的 16 秒循环。设置保存在 settings.json。
 - **机制**　GameObjectFactory 创建物体，GameWorld.advance 每秒 120 个固定物理步，PlatformMotion 供玩家和 BFS 共用。两侧 Shift 冲刺，锁门提示“需要钥匙”，无钥匙且无编号开关的地图直接开放。5 为巡逻敌人，8–14 为攻击敌人、跳跃敌人、电线、爱心、加速、护盾、信号碎片。普通墙仍挡住冲刺。冲刺碎墙仅是后续备选。
@@ -89,6 +100,44 @@ Last Signal 是基于 Java 17 和 libGDX 的 2D 平台游戏。停电后，维�
 | 2026-12-23 | 阶段 5 · 机关、成长、密室与独立配电关 | 文件见下。五项逐项完成后均用 gradlew.bat :core:compileJava :core:compileRegressionJava :desktop:compileJava --offline --console=plain 编译通过。沙箱限制 Gradle 缓存锁与 Git Bash，沙箱外根目录 sh gradlew build 最终通过，3 项执行、5 项已是最新。:desktop:flowCheck :desktop:dist 通过。五关零升级及双能力、两条支路、五张单关、三档 3,000 次读回与旧档迁移通过。已核对截图与 JAR。未真人试玩、试听、手动切焦点或点击系统文件对话框。 |
 | 2026-12-23 | 第二关上台难度微调 | 更新 assets/worlds/switchyard.properties、ExtensionCheck.java 和 AGENTS.md。从爱心位置左跳，360 个起跳时刻中能落稳的从 16 个增至 136 个。普通跳高处路线、五关、三档 3000 张图、sh gradlew build 和 :desktop:dist 通过。未真人试玩，旧截图仍为调整前高度。 |
 | 2026-12-23 | 升降台方向和碰撞修复 | 更新 DeviceRenderer、Actor、GameWorld、MovingPlatform、PlatformMotion 和 AGENTS.md。临时回放在 lift-yard 与可降至屋顶下方的测试图分别验证上升和下降各 10 次，均连续乘坐两周期。上下台、从下方跳起和 84 组方向与高度差组合通过。sh gradlew build、三档 3,000 次基础路线回放与 :desktop:dist 通过。未真人试玩。 |
+| 2026-12-26 | 阶段 6 · 存档和外围系统 | 文件见下。PowerShell 初始 PATH 没有 sh，沙箱内 Windows wrapper 受 Gradle 缓存锁限制。补上 Git bin 后在沙箱外根目录运行 sh gradlew build、:desktop:resumeCheck（含 :desktop:flowCheck）与 :desktop:dist 通过。五关、五档帧率、三档共 3,000 次基础路线、六处读档后各 240 步回放、旧档、损坏、商店、十项成就、作弊、前十排序和清档均通过。第二个 JVM 验证 Continue 恢复移动平台乘坐和练习状态，未上榜。已核对截图与 JAR 内容。未真人试玩、试听、手动切焦点或点击系统对话框。 |
+| 2026-12-27 | 阶段 7 · 首次试玩与独立分发 | 文件和验证见下。Git Bash 启动报 0xC0000022，根目录 sh gradlew build 和 sh gradlew :desktop:dist 均未进入 Gradle。Windows wrapper 离线重跑构建、打包、桌面与独立包验证，13 项全部执行成功。项目外空目录单 JAR 窗口正常启动与退出。Linux、macOS、首次真人试玩与设备实测仍待验证。 |
+
+### 阶段 7 文件清单
+
+基线为个人版 main...origin/main，开始时 32 项已修改、12 项未跟踪，均来自既有工作。以下 Java 名省略扩展名。阶段 6 清单列出的文件保留其原有功能。本轮新增 4 个 Java 类，删除 1 个重复提示类。未改团队仓库或玩家真实存档。
+
+| 范围 | 本轮文件 | 完成内容 |
+| --- | --- | --- |
+| 原因与交互 | 新增 DamageCause，更新 GameObject、GameObjectFactory、Enemy、AttackEnemy、JumpEnemy、PatrolEnemy、Trap、Wire、GameWorld、Player、GameEvent | 传递六种伤害来源、护盾和复活提示，增加落地事件，统一角色术语。 |
+| 界面和表现 | 更新 GameScreen、Hud、UiCanvas、MenuScreen、DeveloperConsole、AchievementManager、SettingsPanel、Campaign、CameraController、GameAssets、WorldRenderer、PlayerEffects、AudioManager，移除 KeyPrompt | 将重复提示并入 HUD。统一按钮与确认音、教学、接通过渡、特效绘制顺序、电线外形与相机安全区。 |
+| 目录和兼容 | 新增 PlayerFiles，更新 PlatformerGame、GameSettings、CampaignProgress、LevelCatalog、LevelMap | 统一目录、旧档复制、坏档保留及原子写入，新增三项显示设置，避免坐标溢出。 |
+| 构建和验收 | 新增 ReleaseCheck、PackagedCheck，更新 ExtensionCheck、GameplayCheck、FlowCheck、ResumeCheck、build.gradle、desktop/build.gradle | 移除未用版本字段，隔离账户，补充失误恢复、跳跃、故障文件、界面与发行包检查。 |
+| 文档 | 新增 docs/stage7.md，更新 README.md、assets/ASSETS.md、AGENTS.md | 启动、UML、试玩、10 分钟演示、15 道答辩题、限制和图例。 |
+| 截图 | docs/screens/ 新增 accessibility、large-hud、life-lost、landing、pickup、relay-link、wire-safe、wire-warning、wire-live、map-error，共 10 张 PNG | 通过真实帧缓冲导出。开场和大字示例采用测试改键 J。 |
+| 截图更新 | docs/screens/ 既有 43 张 PNG，含 achievements、after-skybridge、after-substation、after-switchyard、all-online、badge、clear-save、complete、conflict、console、corrupt-settings、cracking、custom、dash-lesson、fullscreen-game、fullscreen-home、fullscreen-pause、game-over、intro、leaderboard、power-room、powered、restored、riding、seed-7、seed-42、seed-999、shop、small-game、small-home、small-levels、small-settings、start-beacon、start-first-light、start-skybridge、start-substation、start-switchyard、tape、victory、wide-exit、wide-game、wide-pause、wide-zoom | 使用当前游戏重新回放原场景，阶段 6 截图原件留在本地忽略目录 build/phase7/phase6-images/。 |
+
+既有修改中，本轮未改 Actor、Control、FragileTile、InputController、Key、MovingPlatform、Pickup、PlatformMotion、PlayerAnimator、PowerCircuit、RespawnProtection、Leaderboard、Outfit、RunSnapshot 和 assets/achievements.json。其余既有文件是在阶段 6 内容上继续更新。
+
+**验证**
+
+- 使用项目内隔离的 `.gradle/phase7-home` 和本机缓存，在根目录执行 `.\gradlew.bat --offline --no-daemon --console=plain --warning-mode=all build :desktop:dist :desktop:resumeCheck :desktop:packagedCheck --rerun-tasks`。包含 :core:gameplayCheck 和 :desktop:flowCheck。13 项实际执行，未见编译警告。JDK 语法树扫描 80 个源文件、110 个具名类型、563 个显式方法和构造器，无缺失注释。私有成员也纳入 javadoc -Xdoclint:all,-missing 检查，结果通过。
+- 五站普通与升级回放、独立关、基础跳跃三档各 1,000 种子、六种伤害、五处下层返回、第四关回跳补钥匙通过。30、60、120、144、240 FPS 模拟输入均跳高 2.05625 格、普通跳远 4.15625 格、冲刺跳远 5.73125 格。第四、五关断桥各测 84 个起跳时刻，各有 44 个连续成功。
+- 测试缺失和损坏文件、迁移与备份、50 轮界面切换、暂停模拟一小时、两个 JVM 间恢复乘台与练习标记。项目外空目录只放发行 JAR，以隔离用户启动 java -jar，窗口标题 Last Signal，正常关闭返回 0。另以发行包类路径验证六张单关、五关主线、进度重读和生成图保存及重新发现。
+- 手动复测按 [阶段 7 试玩表](docs/stage7.md) 执行。第一次打开时应能看懂钥匙到旗杆的目标，失误后可读死因，关闭震屏和减少闪烁后再碰地刺，角色应保持可见。按 Esc 暂停，重新启动后用 Continue 回到原位。
+
+### 阶段 6 文件清单
+
+个人版 main 开始时无既有改动。下表 Java 名省略扩展名。没有改团队仓库或玩家存档。
+
+| 范围 | 新增 | 更新 | 完成内容 |
+| --- | --- | --- | --- |
+| 关内快照 | RunSnapshot | GameWorld、Actor、Player、PlayerAnimator、PlatformMotion、Enemy、JumpEnemy、PatrolEnemy、RespawnProtection | 记录运动、计时、动作、平台接触和敌人状态，恢复时不重发事件。 |
+| 机关和拾取 | — | FragileTile、MovingPlatform、Wire、PowerCircuit、Key、Pickup | 还原地形、平台、电路、周期和拾取标记。 |
+| 持久化和菜单 | Leaderboard、Outfit | CampaignProgress、PlatformerGame、GameScreen、MenuScreen、SettingsPanel、WorldRenderer | 单槽 JSON、旧档、读写提示、清除确认、外观、钱包、成绩与翻页。 |
+| 成就和控制台 | AchievementManager、assets/achievements.json、DeveloperConsole | Control、InputController、Hud | 事件去重、弹窗、改键、命令和练习标记。 |
+| 验收 | ResumeCheck | desktop/build.gradle、FlowCheck | 隔离存档、真实输入回放和第二进程读档。 |
+| 说明与截图 | docs/screens/ 下的 achievements、clear-save、console、leaderboard、shop 五张 PNG | README.md、AGENTS.md、docs/screens/ 的 complete、restored、small-home、small-settings 四张 PNG | 十项演示、命令、验证路径与限制。 |
 
 ### 阶段 5 文件清单
 
